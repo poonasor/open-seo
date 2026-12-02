@@ -36,6 +36,11 @@ services:
       CELLD_MAX_RESIDENT_CELLS: "64"
       CELLD_V8_HEAP_LIMIT_MB: "256"
       CELLD_MAX_REQUEST_BODY_BYTES: "33554432"
+      # celld halts if it cannot renew its lease in storage within this time. It
+      # renews every third of it, so this rides out a storage stall of about
+      # 20 s; celld's 10 s default allows about 7 s. The cost: after a restart
+      # the database can take this long to answer again.
+      CELLD_TTL_MS: "30000"
       RUST_LOG: warn,cell_console=info
     mem_limit: 2g
     logging:
