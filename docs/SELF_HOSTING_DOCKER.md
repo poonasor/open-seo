@@ -163,6 +163,8 @@ curl --fail http://localhost:3001/api/health
 
 `/api/health` succeeds only when sign-in is configured and the database answers. If `init` fails, Nginx does not start; its log says why. `docker compose down -v` deletes the installation's data and secrets.
 
+If `runtime` restarts and its log shows `SELF-FENCE: node lease not renewed within TTL`, it could not write to `storage` in time and stopped itself to protect your data. Check the host for CPU or disk pressure and the `storage` log for errors. `CELLD_TTL_MS` in `compose.yaml` sets how long it waits. A higher value rides out longer stalls, but the app can take longer to recover after a restart.
+
 The runtime needs a kernel with 4 KiB memory pages. A Raspberry Pi 5's default kernel uses 16 KiB pages, and `init` and `runtime` then exit with a message that says so. Add `kernel=kernel8.img` to `/boot/firmware/config.txt` and reboot to use its 4 KiB kernel. Check with `getconf PAGESIZE`, which should print `4096`.
 
 ## How it works
