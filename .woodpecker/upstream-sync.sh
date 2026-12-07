@@ -57,8 +57,25 @@ else
   git remote add upstream "$upstream_url"
 fi
 
-# Woodpecker's default clone can be shallow; the merge needs real parents.
-if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+# Woodpecker's default clone is shallow (--depth=1) and partial
+# (--filter=tree:0), with origin as a promisor remote. The merge needs real
+# parents, and the upstream fetch below needs every blob: upstream sends a
+# thin pack whose deltas use blobs the partial clone never downloaded, and
+# the lazy fetch of those bases from origin fails ("could not fetch ... from
+# promisor remote", "fetch-pack: invalid index-pack output"). So turn the
+# checkout into a full clone first: drop the filter and refetch everything.
+partial_filter=$(git config --get remote.origin.partialclonefilter || true)
+promisor=$(git config --get remote.origin.promisor || true)
+if [[ -n "$partial_filter" || "$promisor" == "true" ]]; then
+  git config --unset-all remote.origin.partialclonefilter || true
+  git config --unset-all remote.origin.promisor || true
+  git config --unset-all extensions.partialclone || true
+  unshallow=()
+  if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+    unshallow=(--unshallow)
+  fi
+  git fetch --refetch ${unshallow[@]+"${unshallow[@]}"} origin
+elif [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
   git fetch --unshallow origin
 fi
 
