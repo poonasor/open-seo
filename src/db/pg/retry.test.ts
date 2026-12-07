@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type postgres from "postgres";
 import { withQueryRetries } from "./retry";
+import { testDouble } from "@/testing/testDouble";
 
 type Sql = ReturnType<typeof postgres>;
 
@@ -32,7 +33,7 @@ function fakeSql(failures: number, error: Error) {
     };
   });
   const sql = { unsafe, options: { parsers: {}, serializers: {} } };
-  return { sql: sql as unknown as Sql, unsafe };
+  return { sql: testDouble<Sql>(sql), unsafe };
 }
 
 /**

@@ -19,6 +19,7 @@ import {
   WidgetTool,
   type WidgetSnapshot,
 } from "@/shared/mcp-contracts";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 // The two public halves of an embed link, both authorized by the token alone:
 // the page (the widget bundle MCP clients get, plus which widgets to draw) and
@@ -130,9 +131,7 @@ export async function runEmbedCall(token: string, request: Request) {
       429,
     );
 
-  const call = widgetContextSchema.safeParse(
-    await request.json().catch(() => null),
-  );
+  const call = widgetContextSchema.safeParse(await readJsonOrNull(request));
   const tool = embedToolSchema.safeParse(call.data?.tool);
   if (!call.success || !tool.success)
     return jsonResponse({ error: "This widget isn't available here." }, 400);

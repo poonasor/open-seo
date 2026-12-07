@@ -35,8 +35,8 @@ const INSTRUCTIONS =
  * AI clients until it has an approval step, and every OpenSEO tool should
  * reach them, deletes included.
  */
-function riskOf(tool: OpenSeoToolDefinition<ToolSchema>): ToolRisk {
-  return tool.config.annotations?.readOnlyHint ? "read" : "write";
+function riskOf(annotations: { readOnlyHint?: boolean } | undefined): ToolRisk {
+  return annotations?.readOnlyHint ? "read" : "write";
 }
 
 function toolContext(user: EveryAppUser, request: Request) {
@@ -78,8 +78,7 @@ function everyAppTool<Input extends ToolSchema>(
   return {
     title: tool.config.title,
     description: tool.config.description ?? tool.name,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- riskOf reads only the name and annotations, which don't depend on Input
-    risk: riskOf(tool as unknown as OpenSeoToolDefinition<ToolSchema>),
+    risk: riskOf(tool.config.annotations),
     idempotent: tool.config.annotations?.idempotentHint,
     openWorld: tool.config.annotations?.openWorldHint,
     input: objectSchema(tool.config.inputSchema),

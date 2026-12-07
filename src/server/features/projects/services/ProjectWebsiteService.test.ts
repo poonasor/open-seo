@@ -11,6 +11,7 @@ import {
   vi,
 } from "vitest";
 import type { runBatch } from "@/db/runBatch";
+import { asBatchExecutor } from "@/testing/sqliteBatch";
 import type * as ContextRepositoryModule from "@/server/features/project-context/repositories/ProjectContextRepository";
 
 const { getProject, listCompetitors } = vi.hoisted(() => ({
@@ -30,9 +31,7 @@ vi.mock("@/db/runBatch", () => ({
   runBatch: async (build: Parameters<typeof runBatch>[0]) => {
     if (beforeWrite) await beforeWrite();
     // libsql executes the production Drizzle statements against real SQLite.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- same Drizzle query surface as the D1 batch executor
-    const executor = testDb as unknown as Parameters<typeof build>[0];
-    for (const statement of build(executor)) await statement;
+    for (const statement of build(asBatchExecutor(testDb))) await statement;
   },
 }));
 vi.mock("@/server/features/projects/repositories/ProjectRepository", () => ({

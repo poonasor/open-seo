@@ -3,6 +3,7 @@ import { GA4_OAUTH_PROVIDER_ID } from "@/shared/ga4";
 import { GSC_OAUTH_PROVIDER_ID } from "@/shared/gsc";
 import { GoogleAccountRepository } from "./GoogleAccountRepository";
 import { getGoogleAccessToken, revokeGoogleToken } from "./googleOAuth";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 type AccountInput = {
   userId: string;
@@ -20,7 +21,12 @@ async function tokenForRevocation(grant: {
   providerId: string;
   accountId: string;
 }) {
-  return getGoogleAccessToken(grant).catch(() => null);
+  const token = await bestEffort(
+    "google_revocation_token_failed",
+    getGoogleAccessToken(grant),
+    { userId: grant.userId, accountId: grant.accountId },
+  );
+  return token ?? null;
 }
 
 // Google revokes every scope our OAuth client holds for a Google account, so

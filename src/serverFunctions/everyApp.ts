@@ -13,13 +13,10 @@ async function getEveryAppGatewayUrl(): Promise<string | null> {
   for (const name of ["GATEWAY_URL", "EVERYAPP_IDENTITY_ISSUER"]) {
     const value = await getOptionalEnvValue(name);
     if (!value) continue;
-    try {
-      const url = new URL(value);
-      if (url.protocol === "https:" || url.protocol === "http:") {
-        return url.origin;
-      }
-    } catch {
-      // Not a URL; try the next one.
+    // Not a URL: try the next one.
+    const url = URL.parse(value);
+    if (url?.protocol === "https:" || url?.protocol === "http:") {
+      return url.origin;
     }
   }
   return null;

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { PostHog } from "posthog-node";
 import { asAppError } from "@/server/lib/errors";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 /** Returns a one-shot PostHog client, or null if the key is missing. Caller must shut down after use.
  *  A new instance per call is fine — this runs on Cloudflare Workers where construction cost is negligible. */
@@ -91,7 +92,7 @@ export async function captureServerError(
   } catch (posthogError) {
     console.error("posthog server capture failed", posthogError);
   } finally {
-    await client.shutdown().catch(() => {});
+    await bestEffort("posthog_shutdown_failed", client.shutdown());
   }
 }
 
@@ -134,6 +135,6 @@ export async function captureServerEvent(args: {
   } catch (posthogError) {
     console.error("posthog server capture failed", posthogError);
   } finally {
-    await client.shutdown().catch(() => {});
+    await bestEffort("posthog_shutdown_failed", client.shutdown());
   }
 }

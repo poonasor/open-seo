@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { asBatchExecutor } from "@/testing/sqliteBatch";
 import type * as ProjectContextRepositoryModule from "./ProjectContextRepository";
 
 // Real in-memory SQLite so the upsert conflict clauses run as generated SQL —
@@ -34,8 +35,7 @@ beforeAll(async () => {
   client = createClient({ url: "file::memory:" });
   const testDb = drizzle(client);
   vi.doMock("@/db", () => ({ db: testDb }));
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the libsql client is the same Drizzle query surface runBatch passes in
-  tx = testDb as unknown as Tx;
+  tx = asBatchExecutor(testDb);
 
   // The tables come from the real migration, so the unique indexes the
   // upserts' ON CONFLICT clauses resolve against can't drift from production

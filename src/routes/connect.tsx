@@ -61,8 +61,7 @@ function ConnectPage() {
       if (!started.current) window.location.replace(signInHref);
     }, GIVE_UP_AFTER_MS);
     return () => clearTimeout(timer);
-    // Runs once: connect and signInHref only read this page's URL.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once: connect and signInHref only read this page's URL
   }, []);
 
   return (

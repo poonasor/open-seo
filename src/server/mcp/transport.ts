@@ -24,6 +24,7 @@ import { supportsMcpApps } from "@/server/mcp/ui-capabilities";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { GuestAccountRepository } from "@/server/auth/repositories/GuestAccountRepository";
 import { describeError } from "@/server/lib/errors";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 // Mirrors the agents SDK's DEFAULT_CORS_OPTIONS so legacy responses carry the
 // same CORS surface as the modern handler's.
@@ -116,8 +117,8 @@ async function handleLegacyJsonRequest(
     return withMcpCors(await transport.handleRequest(request));
   } finally {
     await Promise.all([
-      transport.close().catch(() => {}),
-      server.close().catch(() => {}),
+      bestEffort("mcp_transport_close_failed", transport.close()),
+      bestEffort("mcp_server_close_failed", server.close()),
     ]);
   }
 }

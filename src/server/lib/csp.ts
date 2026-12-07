@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 // The policy every app document already enforces:
 // - `frame-ancestors 'self'`: no third-party page can frame an app route and
@@ -171,7 +172,7 @@ export async function handleCspReport(
   if (limiter && ip && !(await limiter.limit({ key: ip })).success) {
     return new Response(null, { status: 429 });
   }
-  const parsed = reportSchema.safeParse(await request.json().catch(() => null));
+  const parsed = reportSchema.safeParse(await readJsonOrNull(request));
   if (!parsed.success) return new Response(null, { status: 400 });
 
   const report = parsed.data["csp-report"];

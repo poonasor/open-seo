@@ -82,7 +82,6 @@ export function makeGa4ReportResult(
     pageInfo: { ...result.pageInfo, ...pageInfo },
     reportMetadata: { ...result.reportMetadata, ...reportMetadata },
   };
-  // Tests intentionally override rows from several report-kind variants.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tests intentionally override rows from several report-kind variants
   return merged as Ga4ReportResult;
 }

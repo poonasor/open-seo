@@ -12,7 +12,6 @@ import {
   user,
 } from "@/db/schema";
 import { SHARED_WORKSPACE_ORGANIZATION_ID } from "@/server/auth/delegated-organization";
-import type { SamChatAgent } from "@/server/features/sam/SamChatAgent";
 import { gatewayCallFor } from "@/server/lib/gateway-attribution";
 import {
   formatTransferCode,
@@ -289,10 +288,7 @@ async function receiveChat(
     messages: command.messages,
   });
   if (!validated.success) return badRequest("Invalid messages");
-  const namespace =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- env.d.ts declares the DO binding untyped; it is this class
-    env.SAM_CHAT as unknown as DurableObjectNamespace<SamChatAgent>;
-  const agent = await getAgentByName(namespace, command.sessionId);
+  const agent = await getAgentByName(env.SAM_CHAT, command.sessionId);
   await agent.importTranscript(validated.data);
   return Response.json({ ok: true });
 }

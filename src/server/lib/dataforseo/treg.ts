@@ -1,4 +1,5 @@
 import { AppError } from "@/server/lib/errors";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 // treg (https://treg.to) resells DataForSEO per call from a prepaid balance,
 // so a self-hoster can run OpenSEO without a DataForSEO account. It serves
@@ -31,7 +32,7 @@ const TREG_REFUSAL_STATUSES = new Set([401, 402, 403, 404]);
 async function tregRefusalError(response: Response, path: string) {
   // treg's refusals are JSON with a `detail`: a sentence, or an object with
   // an `error` and what to do about it. Kept whole for the server log.
-  const body: unknown = await response.json().catch(() => null);
+  const body: unknown = await readJsonOrNull(response);
   const details = {
     provider: "treg",
     providerStatus: String(response.status),

@@ -46,6 +46,7 @@ vi.mock("@/server/lib/posthog", () => ({
 }));
 
 import { SiteAuditWorkflow } from "./SiteAuditWorkflow";
+import { testDouble } from "@/testing/testDouble";
 
 const locks = [
   {
@@ -55,10 +56,10 @@ const locks = [
     callIndexes: [],
   },
 ];
-const step = {
+const step = testDouble<WorkflowStep>({
   do: (_name: string, _config: unknown, fn: () => unknown) => fn(),
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only step.do is reached; pgStep is mocked
-} as unknown as WorkflowStep;
+});
 
 function run() {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the mocked base class does not inspect Worker constructor context

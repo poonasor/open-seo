@@ -10,6 +10,7 @@ import {
   Ga4TokenError,
 } from "@/server/lib/ga4Errors";
 import { GA4_OAUTH_PROVIDER_ID } from "@/shared/ga4";
+import { parseJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 const GA4_ADMIN_API_BASE = "https://analyticsadmin.googleapis.com/v1beta";
 const GA4_ADMIN_ALPHA_API_BASE =
@@ -447,13 +448,9 @@ async function readDataApiError(response: Response): Promise<Ga4DataApiError> {
     .text()
     .then((responseBody) => responseBody.slice(0, MAX_ERROR_BODY_LENGTH))
     .catch(() => "");
-  let googleError: z.infer<typeof googleErrorSchema>["error"] | null = null;
-  try {
-    const parsed = googleErrorSchema.safeParse(JSON.parse(body));
-    if (parsed.success) googleError = parsed.data.error;
-  } catch {
-    // Non-JSON error pages intentionally collapse to status-only errors.
-  }
+  // Non-JSON error pages intentionally collapse to status-only errors.
+  const parsed = googleErrorSchema.safeParse(parseJsonOrNull(body));
+  const googleError = parsed.success ? parsed.data.error : null;
   const details = googleError?.details ?? [];
   const upstreamReason =
     details.find(

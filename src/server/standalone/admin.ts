@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getAuth } from "@/lib/auth";
 import { usesBetterAuthServer } from "@/server/lib/runtime-env";
 import { isOperatorRequest } from "./operator-auth";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 const commandSchema = z.discriminatedUnion("command", [
   z.object({
@@ -51,9 +52,7 @@ export async function handleOperatorRequest(
       { status: 409 },
     );
   }
-  const parsed = commandSchema.safeParse(
-    await request.json().catch(() => null),
-  );
+  const parsed = commandSchema.safeParse(await readJsonOrNull(request));
   if (!parsed.success)
     return Response.json({ error: "Invalid account command" }, { status: 400 });
   const command = parsed.data;

@@ -50,6 +50,7 @@ import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { MCP_SCOPE } from "@/lib/oauth-resource";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import type { ToolAuthContext } from "@/server/mcp/context";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 // SAM's read-only view of the project's shared memory. The block has no `set`
 // provider, so Think exposes no set_context tool for it; writes go through the
@@ -633,7 +634,7 @@ export class SamChatAgent extends Think {
     ) {
       const body = z
         .object({ messageId: z.string().min(1) })
-        .safeParse(await request.json().catch(() => null));
+        .safeParse(await readJsonOrNull(request));
       if (!body.success) {
         return Response.json({ error: "messageId required" }, { status: 400 });
       }

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startWorkflow } from "./startWorkflow";
+import { testDouble } from "@/testing/testDouble";
 
 const workflow = { create: vi.fn(), get: vi.fn() };
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only create and get run
-const binding = workflow as unknown as Workflow<{ runId: string }>;
+const binding = testDouble<Workflow<{ runId: string }>>(workflow);
 const options = { id: "instance", params: { runId: "run" } };
 
 beforeEach(() => {

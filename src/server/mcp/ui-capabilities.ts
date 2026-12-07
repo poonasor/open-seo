@@ -5,6 +5,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { CLIENT_CAPABILITIES_META_KEY } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 const requestSchema = z.object({
   params: z
@@ -32,12 +33,7 @@ export async function supportsMcpApps(request: Request | undefined) {
   if (!request || request.method !== "POST") return false;
   // Each HTTP request gets a fresh server. Legacy initialize capabilities
   // cannot enable UI on later requests without per-request advertisement.
-  const parsed = requestSchema.safeParse(
-    await request
-      .clone()
-      .json()
-      .catch(() => null),
-  );
+  const parsed = requestSchema.safeParse(await readJsonOrNull(request.clone()));
   return (
     parsed.success &&
     getUiCapability(

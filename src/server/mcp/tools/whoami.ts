@@ -11,6 +11,7 @@ import {
 } from "@/server/lib/runtime-env";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
 import { z } from "zod";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 export const whoamiTool = {
   name: "whoami",
@@ -39,14 +40,18 @@ export const whoamiTool = {
     let creditsRemaining: number | null = null;
     let budgetReached = false;
     if (isHosted) {
-      try {
-        const customer = await getOrCreateOrganizationCustomer(auth);
-        const { monthlyRemaining, topupRemaining, topupBudgetReached } =
-          await getUsageCreditsRemaining(customer.id);
-        creditsRemaining = monthlyRemaining + topupRemaining;
-        budgetReached = topupBudgetReached;
-      } catch {
-        // Account identity is still available when billing is unavailable.
+      // Account identity is still available when billing is unavailable.
+      const credits = await bestEffort(
+        "whoami_credits_failed",
+        async () =>
+          getUsageCreditsRemaining(
+            (await getOrCreateOrganizationCustomer(auth)).id,
+          ),
+        { organizationId: auth.organizationId },
+      );
+      if (credits) {
+        creditsRemaining = credits.monthlyRemaining + credits.topupRemaining;
+        budgetReached = credits.topupBudgetReached;
       }
     }
     const mode = isHosted

@@ -9,6 +9,7 @@ import type { CrawlThrottle } from "@/server/lib/audit/crawl-throttle";
 import { publicFetch } from "@/server/lib/public-fetch";
 import { crawlerHeadersFor, type CrawlerAccess } from "@/shared/crawler-access";
 import { auditRequestHeaders } from "@/server/lib/audit/web-bot-auth";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 /** Parse `Link: <url>; rel="canonical"` response headers. */
 function parseLinkHeaderCanonical(
@@ -42,12 +43,13 @@ async function logRateLimited(input: {
   signed: boolean;
 }) {
   const { url, response, responseTimeMs, attempt, signed } = input;
-  let body = "";
-  try {
-    body = (await readTextUpTo(response.clone(), 80)).trim();
-  } catch {
-    // The snippet is only context for the log line.
-  }
+  // The snippet is only context for the log line.
+  const snippet = await bestEffort(
+    "site_audit_rate_limit_body_read_failed",
+    readTextUpTo(response.clone(), 80),
+    { url },
+  );
+  const body = snippet?.trim() ?? "";
   console.warn("site_audit:rate_limited", {
     url,
     attempt,

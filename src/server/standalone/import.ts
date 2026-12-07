@@ -97,10 +97,11 @@ export async function handleImport(request: Request): Promise<Response> {
       .bind(input.sessionId)
       .first();
     if (!session) return new Response("Unknown conversation", { status: 400 });
-    // env.d.ts declares the DO bindings untyped (ambient contexts can't import
-    // the classes); narrow here so the import RPCs are typed.
+    // env.d.ts types SAM_CHAT as the hosted SamChatAgent; the standalone
+    // worker binds its subclass (wrangler.standalone.json), which adds the
+    // legacy-import RPCs.
     const namespace =
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the binding is declared as this class in wrangler.standalone.json
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the binding is declared as this subclass in wrangler.standalone.json
       env.SAM_CHAT as unknown as DurableObjectNamespace<StandaloneSamChatAgent>;
     const stub = await getAgentByName(namespace, input.sessionId);
     if (input.command === "sam-counts")

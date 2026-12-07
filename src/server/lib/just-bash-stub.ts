@@ -22,8 +22,7 @@ const STUBBED_MESSAGE =
 // Covers every named import in the dependency graph: `Bash` (Think's
 // workspace bash tool) and `defineCommand` (agents/skills bash scripts).
 // Both are only reached when a model invokes bash, which SAM never exposes.
-// Must stay a class: call sites construct it with `new Bash({...})`.
-// oxlint-disable-next-line typescript-eslint/no-extraneous-class
+// oxlint-disable-next-line typescript-eslint/no-extraneous-class -- must stay a class: call sites construct it with `new Bash({...})`
 export class Bash {
   constructor() {
     throw new Error(STUBBED_MESSAGE);

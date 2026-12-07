@@ -17,13 +17,21 @@ declare namespace Cloudflare {
     VIKUNJA_API_TOKEN?: string;
     OAUTH_KV: KVNamespace;
 
-    // Durable Object backing the SAM in-app agent (see wrangler.jsonc).
-    SAM_CHAT: DurableObjectNamespace;
+    // Durable Object backing the SAM in-app agent (see wrangler.jsonc). Typed
+    // with the class so stubs get typed RPC methods without a cast; the inline
+    // import() keeps this file ambient (a top-level import would break the
+    // global augmentation).
+    SAM_CHAT: DurableObjectNamespace<
+      // oxlint-disable-next-line typescript-eslint/consistent-type-imports -- preserve ambient Env augmentation
+      import("./server/features/sam/SamChatAgent").SamChatAgent
+    >;
 
     // Durable Object holding per-audit crawl scratch state (frontier, link
-    // edges, page mirror). Bound ONLY in the open-seo-audit aux worker;
-    // untyped here — getAuditScratchpad narrows the stub.
-    AUDIT_SCRATCHPAD: DurableObjectNamespace;
+    // edges, page mirror). Bound ONLY in the open-seo-audit aux worker.
+    AUDIT_SCRATCHPAD: DurableObjectNamespace<
+      // oxlint-disable-next-line typescript-eslint/consistent-type-imports -- preserve ambient Env augmentation
+      import("./server/features/audit/AuditScratchpad").AuditScratchpad
+    >;
 
     // Service binding to the audit worker's AuditEngine entrypoint (cancel +
     // account-deletion erasure of scratchpad state). The inline import() is required: a

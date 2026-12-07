@@ -7,6 +7,7 @@ import {
   createOpenSeoOAuthProvider,
   getCapturedOAuthHelpers,
 } from "./oauth-provider";
+import { testDouble } from "@/testing/testDouble";
 
 // End-to-end OAuth lifecycle against the REAL @cloudflare/workers-oauth-provider
 // (only the Workers runtime shims and app session resolution are mocked),
@@ -23,7 +24,7 @@ vi.mock("cloudflare:workers", () => ({
   waitUntil: (promise: Promise<unknown>) => void promise,
   // The provider imports WorkerEntrypoint for its class-based apiHandler
   // support; this suite uses object handlers, so a bare stand-in suffices.
-  // oxlint-disable-next-line typescript/no-extraneous-class
+  // oxlint-disable-next-line typescript/no-extraneous-class -- bare stand-in for the provider's WorkerEntrypoint import
   WorkerEntrypoint: class {},
   // api-key-auth pulls the db client into this module graph; it reads env at
   // module load.
@@ -76,8 +77,7 @@ let env: Env;
 
 beforeEach(() => {
   provider = createOpenSeoOAuthProvider(() => new Response("app"));
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the provider touches only OAUTH_KV
-  env = { OAUTH_KV: createKvFake() } as unknown as Env;
+  env = testDouble<Env>({ OAUTH_KV: createKvFake() });
 });
 
 afterEach(() => vi.useRealTimers());

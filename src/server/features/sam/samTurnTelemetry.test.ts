@@ -5,6 +5,7 @@ import {
   SamTurnStats,
 } from "@/server/features/sam/samTurnTelemetry";
 import { captureServerEvent } from "@/server/lib/posthog";
+import { testDouble } from "@/testing/testDouble";
 
 vi.mock("@/server/lib/posthog", () => ({
   captureServerEvent: vi.fn(),
@@ -12,8 +13,7 @@ vi.mock("@/server/lib/posthog", () => ({
 }));
 
 const step = (overrides: Record<string, unknown> = {}) =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the fields recordStep reads
-  ({
+  testDouble<StepContext>({
     response: { modelId: "openai/gpt-5.6-luna" },
     usage: {
       inputTokens: 1000,
@@ -24,17 +24,16 @@ const step = (overrides: Record<string, unknown> = {}) =>
     toolCalls: [{ toolName: "research_keywords" }],
     finishReason: "tool-calls",
     ...overrides,
-  }) as unknown as StepContext;
+  });
 
 const toolCall = (overrides: Record<string, unknown> = {}) =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the fields recordToolCall reads
-  ({
+  testDouble<ToolCallResultContext>({
     toolName: "research_keywords",
     success: true,
     output: { summary: "ok" },
     toolExecutionMs: 120,
     ...overrides,
-  }) as unknown as ToolCallResultContext;
+  });
 
 describe("SamTurnStats", () => {
   it("sums steps and tool calls into the turn event, counting {error} outputs as failures", () => {

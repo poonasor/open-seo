@@ -1,4 +1,5 @@
 import { isGuestEmail } from "@/shared/guest-account";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 const LOOPS_CONTACT_UPDATE_URL = "https://app.loops.so/api/v1/contacts/update";
 const LOOPS_EVENT_SEND_URL = "https://app.loops.so/api/v1/events/send";
@@ -114,7 +115,7 @@ async function loopsRequest({
     return response.status;
   }
 
-  const errorPayload = await response.json().catch(() => null);
+  const errorPayload = await readJsonOrNull(response);
   console.warn(`Loops error (${label}):`, {
     status: response.status,
     email: payload.email,

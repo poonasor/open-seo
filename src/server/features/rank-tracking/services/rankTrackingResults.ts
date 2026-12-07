@@ -6,6 +6,7 @@ import type {
   RankTrackingDeviceResult,
   RankTrackingRow,
 } from "@/types/schemas/rank-tracking";
+import { parseJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 type SnapshotRow = Awaited<
   ReturnType<typeof RankTrackingRepository.getLatestSnapshotsForKeywords>
@@ -158,15 +159,9 @@ export async function getLatestResults(
 
 function parseSerpFeatures(raw: string | null): string[] {
   if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.filter((item): item is string => typeof item === "string");
-    }
-  } catch {
-    // ignore
-  }
-  return [];
+  const parsed = parseJsonOrNull(raw);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((item): item is string => typeof item === "string");
 }
 
 function createEmptyDeviceResult(

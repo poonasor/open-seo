@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { getAgentByName } from "agents";
 import { z } from "zod";
 import { getDatabaseProvider } from "@/db/provider";
-import type { SamChatAgent } from "@/server/features/sam/SamChatAgent";
 import { normalizeAndValidateStartUrl } from "@/server/lib/audit/url-policy";
 import {
   parseTransferCode,
@@ -17,6 +16,7 @@ import {
   transferRefusalSchema,
   type TransferCommand,
 } from "./protocol";
+import { parseJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 // The self-hosted side of a move to OpenSEO on an Every App Gateway. The
 // dialog drives it one step at a time, and each step sends one more part of
@@ -83,13 +83,8 @@ async function send(
   }
   if (response.ok) return;
   const text = await response.text();
-  let json: unknown = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    // Not one of ours: logged below.
-  }
-  const refusal = transferRefusalSchema.safeParse(json);
+  // Not JSON means not one of ours: logged below.
+  const refusal = transferRefusalSchema.safeParse(parseJsonOrNull(text));
   if (refusal.success) {
     throw new MoveRefusedError(refusal.data.problem);
   }
@@ -280,10 +275,7 @@ async function sendChat(code: string, index: number) {
     index,
   );
   if (!session) return { sent: 0 };
-  const namespace =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- env.d.ts declares the DO binding untyped; it is this class
-    env.SAM_CHAT as unknown as DurableObjectNamespace<SamChatAgent>;
-  const agent = await getAgentByName(namespace, session.id);
+  const agent = await getAgentByName(env.SAM_CHAT, session.id);
   const messages = z
     .array(z.unknown())
     .parse(JSON.parse(await agent.exportTranscript()));
