@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/client/components/ui/table";
-import { SectionHeader } from "@/client/components/PageHeader";
+import { Panel, PanelHead } from "@/client/components/optic";
 import { FINDING_STAGES } from "@/server/features/findings/findingsDomain";
 import type { listFindings } from "@/serverFunctions/findings";
 import { STAGE_LABELS, VERDICT_LABELS, formatAge } from "./findingsFormat";
@@ -57,8 +57,8 @@ export function FindingsBoard({
       {FINDING_STAGES.map((stage) => {
         const rows = findings.filter((f) => f.stage === stage);
         return (
-          <section key={stage} className="space-y-2">
-            <SectionHeader title={`${STAGE_LABELS[stage]} (${rows.length})`} />
+          <Panel key={stage} className="space-y-2">
+            <PanelHead title={STAGE_LABELS[stage]} count={rows.length} />
             {rows.length > 0 ? (
               <Table>
                 <TableHeader>
@@ -99,7 +99,7 @@ export function FindingsBoard({
             ) : (
               <p className="text-sm text-muted-foreground">None</p>
             )}
-          </section>
+          </Panel>
         );
       })}
     </div>

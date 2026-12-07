@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, XAxis, YAxis } from "recharts";
-import { Users } from "lucide-react";
-import { CardShell } from "@/client/components/CardShell";
+import { UsersIcon } from "@phosphor-icons/react";
+import { Panel, PanelHead, Spinner } from "@/client/components/optic";
 import { percentChange } from "@/client/components/MetricsTable";
 import { QueryState } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
-import { Card, CardContent } from "@/client/components/ui/card";
 import {
   ChartContainer,
   ChartTooltip,
@@ -73,15 +72,13 @@ function KpiCard({
   previous: number;
 }) {
   return (
-    <Card>
-      <CardContent className="space-y-1">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
-        <p className="text-xs text-muted-foreground">
-          {formatDelta(current, previous)}
-        </p>
-      </CardContent>
-    </Card>
+    <Panel className="space-y-1">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="text-xs text-muted-foreground">
+        {formatDelta(current, previous)}
+      </p>
+    </Panel>
   );
 }
 
@@ -109,6 +106,11 @@ export function WebAnalyticsDashboard({
     <QueryState
       query={overviewQuery}
       errorFallback="Could not load web analytics."
+      loading={
+        <div className="flex justify-center py-12">
+          <Spinner label="Loading web analytics" />
+        </div>
+      }
     >
       {({ kpis, previous, online, series }) => {
         const granularity = period === "today" ? "hour" : "day";
@@ -116,13 +118,10 @@ export function WebAnalyticsDashboard({
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <h1 className="text-xl font-semibold">Web Analytics</h1>
-                <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                  <Users className="size-3.5" />
-                  {formatCount(online)} online now
-                </span>
-              </div>
+              <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                <UsersIcon className="size-3.5" aria-hidden />
+                {formatCount(online)} online now
+              </span>
               <div className="flex items-center gap-2">
                 <Tabs
                   value={period}
@@ -182,7 +181,8 @@ export function WebAnalyticsDashboard({
               />
             </div>
 
-            <CardShell title="Visitors and pageviews">
+            <Panel className="space-y-3">
+              <PanelHead title="Visitors and pageviews" />
               <ChartContainer config={chartConfig} className="h-64 w-full">
                 <AreaChart data={series}>
                   <XAxis
@@ -218,7 +218,7 @@ export function WebAnalyticsDashboard({
                   />
                 </AreaChart>
               </ChartContainer>
-            </CardShell>
+            </Panel>
 
             <div className="grid gap-4 lg:grid-cols-2">
               <WebAnalyticsBreakdown
@@ -251,8 +251,9 @@ export function WebAnalyticsDashboard({
               />
             </div>
 
-            <CardShell title="Install the tracker">
-              <p className="mb-3 text-sm text-muted-foreground">
+            <Panel className="space-y-3">
+              <PanelHead title="Install the tracker" />
+              <p className="text-sm text-muted-foreground">
                 Add this tag to every page of your site (or its layout
                 template). It also tracks single-page-app navigation, outbound
                 links and{" "}
@@ -262,7 +263,7 @@ export function WebAnalyticsDashboard({
               <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs">
                 {snippet}
               </pre>
-            </CardShell>
+            </Panel>
           </div>
         );
       }}

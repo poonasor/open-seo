@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CardShell } from "@/client/components/CardShell";
+import { Panel, PanelHead } from "@/client/components/optic";
 import { EmptyState } from "@/client/components/EmptyState";
 import { QueryState } from "@/client/components/QueryState";
 import {
@@ -37,7 +37,8 @@ export function WebAnalyticsBreakdown({
   });
 
   return (
-    <CardShell title={title}>
+    <Panel className="space-y-3">
+      <PanelHead title={title} />
       <QueryState
         query={rowsQuery}
         errorFallback="Could not load this breakdown."
@@ -74,6 +75,6 @@ export function WebAnalyticsBreakdown({
           )
         }
       </QueryState>
-    </CardShell>
+    </Panel>
   );
 }

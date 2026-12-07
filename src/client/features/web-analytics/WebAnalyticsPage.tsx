@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import {
+  PageFrame,
+  PageHead,
+  Panel,
+  PanelHead,
+  Spinner,
+} from "@/client/components/optic";
 import { QueryState } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/client/components/ui/card";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   disableWebAnalytics,
@@ -58,10 +58,15 @@ export function WebAnalyticsPage({
   });
 
   return (
-    <div className="px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 overflow-auto">
+    <PageFrame head={<PageHead title="Web Analytics" />}>
       <QueryState
         query={siteQuery}
         errorFallback="Could not load web analytics."
+        loading={
+          <div className="flex justify-center py-12">
+            <Spinner label="Loading web analytics" />
+          </div>
+        }
       >
         {(site) =>
           site.enabled ? (
@@ -82,16 +87,14 @@ export function WebAnalyticsPage({
               disabling={disableMutation.isPending}
             />
           ) : (
-            <Card size="lg">
-              <CardHeader>
-                <CardTitle>Web Analytics</CardTitle>
-                <CardDescription>
-                  See who visits your site, where they come from, and which
-                  pages they read — measured from your own domain, no cookies
-                  banner required.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
+            <Panel className="space-y-4">
+              <PanelHead title="Track visitors on your own domain" />
+              <p className="text-sm text-muted-foreground">
+                See who visits your site, where they come from, and which pages
+                they read — measured from your own domain, no cookies banner
+                required.
+              </p>
+              <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">
                   Enable tracking for this project&apos;s site, then add one
                   script tag to your pages. No personal data is collected: no
@@ -106,11 +109,11 @@ export function WebAnalyticsPage({
                     ? "Enabling…"
                     : "Enable web analytics"}
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
+            </Panel>
           )
         }
       </QueryState>
-    </div>
+    </PageFrame>
   );
 }

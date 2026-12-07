@@ -1,12 +1,7 @@
 import { useState } from "react";
+import { Panel, PanelHead } from "@/client/components/optic";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/client/components/ui/card";
 import { Input } from "@/client/components/ui/input";
 import {
   Select,
@@ -119,11 +114,9 @@ function BaselineCard({ metrics }: { metrics: unknown }) {
   const parsed = baselineMetricsSchema.safeParse(metrics);
   const sc = parsed.success ? parsed.data.searchConsole : null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Baseline (28 days before going live)</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <Panel className="space-y-3">
+      <PanelHead title="Baseline (28 days before going live)" />
+      <div>
         {sc ? (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="Clicks" value={String(sc.clicks)} />
@@ -136,8 +129,8 @@ function BaselineCard({ metrics }: { metrics: unknown }) {
             Search Console data was missing when this baseline was taken.
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }
 
@@ -180,13 +173,15 @@ function RemeasureCard({
       ]
     : [];
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Re-measure <VerdictBadge verdict={verdict} />
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Panel className="space-y-3">
+      <PanelHead
+        title={
+          <span className="flex items-center gap-2">
+            Re-measure <VerdictBadge verdict={verdict} />
+          </span>
+        }
+      />
+      <div className="space-y-3">
         {d?.reason ? <p className="text-sm">{d.reason}</p> : null}
         {d ? (
           <table className="w-full text-sm">
@@ -214,8 +209,8 @@ function RemeasureCard({
             No comparable numbers were stored for this re-measure.
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }
 
@@ -235,16 +230,18 @@ export function FindingDetailView({
   const remeasure = measurements.find((m) => m.kind === "remeasure");
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-2">
-            <Badge variant="soft">{STAGE_LABELS[finding.stage]}</Badge>
-            {finding.verdict ? (
-              <VerdictBadge verdict={finding.verdict} />
-            ) : null}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <Panel className="space-y-3">
+        <PanelHead
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge variant="soft">{STAGE_LABELS[finding.stage]}</Badge>
+              {finding.verdict ? (
+                <VerdictBadge verdict={finding.verdict} />
+              ) : null}
+            </span>
+          }
+        />
+        <div className="space-y-4">
           <dl className="grid gap-3 sm:grid-cols-2">
             <Field label="Finding" value={finding.finding} />
             <Field label="Site" value={finding.site} />
@@ -283,19 +280,17 @@ export function FindingDetailView({
             onMove={onMove}
             onRemeasure={onRemeasure}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
 
       {baseline ? <BaselineCard metrics={baseline.metrics} /> : null}
       {remeasure ? (
         <RemeasureCard deltas={remeasure.deltas} verdict={remeasure.verdict} />
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Stage history</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Panel className="space-y-3">
+        <PanelHead title="Stage history" />
+        <div>
           <ol className="space-y-2 text-sm">
             {events.map((event) => (
               <li key={event.id}>
@@ -309,8 +304,8 @@ export function FindingDetailView({
               </li>
             ))}
           </ol>
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
     </div>
   );
 }

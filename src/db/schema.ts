@@ -117,6 +117,8 @@ export const {
   accountDeletionRequests,
   guestAccounts,
   projects,
+  memberProjects,
+  invitationProjects,
   savedKeywords,
   savedKeywordTags,
   savedKeywordTagAssignments,

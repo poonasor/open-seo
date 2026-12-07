@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Spinner } from "@/client/components/optic";
 import { QueryState } from "@/client/components/QueryState";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
@@ -45,7 +46,15 @@ export function FindingDetailPage({
   });
 
   return (
-    <QueryState query={query} errorFallback="Could not load this finding.">
+    <QueryState
+      query={query}
+      errorFallback="Could not load this finding."
+      loading={
+        <div className="flex justify-center py-12">
+          <Spinner label="Loading finding" />
+        </div>
+      }
+    >
       {(detail) => (
         <FindingDetailView
           detail={detail}

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Spinner } from "@/client/components/optic";
 import { QueryState } from "@/client/components/QueryState";
 import {
   Select,
@@ -66,7 +67,15 @@ export function FindingsPage({
   });
 
   return (
-    <QueryState query={query} errorFallback="Could not load findings.">
+    <QueryState
+      query={query}
+      errorFallback="Could not load findings."
+      loading={
+        <div className="flex justify-center py-12">
+          <Spinner label="Loading findings" />
+        </div>
+      }
+    >
       {(all) => {
         const unique = (pick: (f: (typeof all)[number]) => string) => [
           ...new Set(all.map(pick)),

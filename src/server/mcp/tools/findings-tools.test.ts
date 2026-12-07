@@ -9,7 +9,7 @@ import {
 import { makeToolContext } from "./tool-test-support";
 
 const mocks = vi.hoisted(() => ({
-  getProjectForOrganization: vi.fn(),
+  getAccessibleProject: vi.fn(),
   listFindings: vi.fn(),
   getFinding: vi.fn(),
   createFinding: vi.fn(),
@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 vi.mock("@/server/features/projects/services/ProjectService", () => ({
   ProjectService: {
-    getProjectForOrganization: mocks.getProjectForOrganization,
+    getAccessibleProject: mocks.getAccessibleProject,
   },
 }));
 vi.mock("@/server/features/findings/services/FindingsService", () => ({
@@ -28,14 +28,15 @@ vi.mock("@/server/features/findings/services/FindingsService", () => ({
 }));
 
 beforeEach(() => {
-  // The project belongs to some other organization.
-  mocks.getProjectForOrganization.mockResolvedValue(null);
+  // The project belongs to some other organization, or is not one of the
+  // projects picked for a member.
+  mocks.getAccessibleProject.mockResolvedValue(null);
 });
 
 const ctx = () => makeToolContext({ organizationId: "org_other" });
 
-// A project outside the caller's organization must be rejected before any
-// finding is read or written.
+// A project the caller cannot access (another organization's, or one not
+// picked for a member) must be rejected before any finding is read or written.
 describe("findings tools tenant scoping", () => {
   const calls = [
     [
@@ -75,9 +76,9 @@ describe("findings tools tenant scoping", () => {
   it.each(calls)(
     "%s rejects a project the org does not own",
     async (_name, call) => {
-      await expect(call()).rejects.toMatchObject({ code: "FORBIDDEN" });
-      expect(mocks.getProjectForOrganization).toHaveBeenCalledWith(
-        "org_other",
+      await expect(call()).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(mocks.getAccessibleProject).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: "org_other" }),
         "p",
       );
       for (const fn of [
