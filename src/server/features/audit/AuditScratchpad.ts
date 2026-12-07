@@ -347,10 +347,6 @@ export class AuditScratchpad extends DurableObject {
 
 /** Stub for the audit's scratchpad DO (one instance per audit id). */
 export function getAuditScratchpad(auditId: string) {
-  // env.d.ts declares the binding untyped (ambient contexts can't import the
-  // class); narrow here so callers get typed RPC methods.
-  const namespace =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the binding is declared as this class in wrangler.jsonc
-    env.AUDIT_SCRATCHPAD as unknown as DurableObjectNamespace<AuditScratchpad>;
+  const namespace = env.AUDIT_SCRATCHPAD;
   return namespace.get(namespace.idFromName(auditId));
 }

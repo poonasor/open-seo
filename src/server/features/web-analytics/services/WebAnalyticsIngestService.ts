@@ -51,13 +51,17 @@ type IngestOutcome =
 const clip = (s: unknown, n = 255): string | null =>
   typeof s === "string" && s.trim() ? s.trim().slice(0, n) : null;
 
-export function normalizePath(pathname: string): string {
-  let p = pathname || "/";
+/** decodeURI, keeping undecodable percent sequences as they are. */
+function decodePath(path: string): string {
   try {
-    p = decodeURI(p);
+    return decodeURI(path);
   } catch {
-    // Undecodable percent sequences stay as-is.
+    return path;
   }
+}
+
+export function normalizePath(pathname: string): string {
+  let p = decodePath(pathname || "/");
   if (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
   return p.slice(0, 500);
 }

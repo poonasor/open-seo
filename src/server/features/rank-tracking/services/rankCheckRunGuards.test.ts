@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { beginRankCheckRun } from "./rankCheckRunGuards";
+import { testDouble } from "@/testing/testDouble";
 
 const mocks = vi.hoisted(() => ({
   tryCreateRun: vi.fn(),
@@ -51,8 +52,7 @@ describe("beginRankCheckRun", () => {
       const create = vi
         .fn<(input: { params: { maxCostCredits?: number } }) => Promise<void>>()
         .mockResolvedValue(undefined);
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only create is exercised by this unit test
-      const workflow = { create } as unknown as Env["RANK_CHECK_WORKFLOW"];
+      const workflow = testDouble<Env["RANK_CHECK_WORKFLOW"]>({ create });
 
       const result = await beginRankCheckRun({
         ...input,
@@ -91,8 +91,7 @@ describe("beginRankCheckRun", () => {
       mocks.getActiveRunForConfig.mockResolvedValue(blocker);
       mocks.getWorkflow.mockImplementation(async () => getWorkflow());
       const create = vi.fn();
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- no workflow methods should run on the blocked path
-      const workflow = { create } as unknown as Env["RANK_CHECK_WORKFLOW"];
+      const workflow = testDouble<Env["RANK_CHECK_WORKFLOW"]>({ create });
 
       await expect(beginRankCheckRun({ ...input, workflow })).resolves.toEqual({
         ok: false,
@@ -119,11 +118,10 @@ describe("beginRankCheckRun", () => {
       terminate,
     });
     const create = vi.fn();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only create and get are exercised by this unit test
-    const workflow = {
+    const workflow = testDouble<Env["RANK_CHECK_WORKFLOW"]>({
       create,
       get: mocks.getWorkflow,
-    } as unknown as Env["RANK_CHECK_WORKFLOW"];
+    });
 
     const result = await beginRankCheckRun({ ...input, workflow });
 

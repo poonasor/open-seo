@@ -34,6 +34,7 @@ vi.mock("@/server/lib/self-host-telemetry", () => ({
 }));
 
 import { everyAppTools } from "./tools";
+import { testDouble } from "@/testing/testDouble";
 
 // The fork's Worker, which the gateway mints every identity for.
 const AUDIENCE = "every-acme-openseo";
@@ -60,8 +61,7 @@ beforeAll(async () => {
 });
 
 function post(path: string, body: unknown, headers: Record<string, string>) {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test env holds only the vars the tools contract reads
-  const env = workerEnv as unknown as Env;
+  const env = testDouble<Env>(workerEnv);
   return everyAppTools.fetch(
     new Request(`https://openseo.apps.example.com${path}`, {
       method: "POST",

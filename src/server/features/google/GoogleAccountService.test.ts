@@ -13,6 +13,7 @@ import {
   vi,
 } from "vitest";
 import type { runBatch } from "@/db/runBatch";
+import { asBatchExecutor } from "@/testing/sqliteBatch";
 import type * as ServiceModule from "./GoogleAccountService";
 
 const oauth = vi.hoisted(() => ({
@@ -37,9 +38,7 @@ beforeAll(async () => {
   vi.doMock("@/db/runBatch", () => ({
     runBatch: async (build: Build) => {
       await testDb.transaction(async (tx) => {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- real SQLite Drizzle executor has the same query-builder surface
-        for (const statement of build(tx as unknown as Parameters<Build>[0]))
-          await statement;
+        for (const statement of build(asBatchExecutor(tx))) await statement;
       });
     },
   }));

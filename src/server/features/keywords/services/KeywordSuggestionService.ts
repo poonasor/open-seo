@@ -1,4 +1,3 @@
-import { waitUntil } from "cloudflare:workers";
 import { sortBy } from "remeda";
 import { runBatch } from "@/db/runBatch";
 import type { EnsuredProject } from "@/middleware/ensure-user/types";
@@ -17,6 +16,7 @@ import { normalizeKeyword } from "@/server/features/keywords/services/research/h
 import { researchWebsite } from "@/server/features/projects/services/websiteResearch";
 import { AppError } from "@/server/lib/errors";
 import { KeywordSuggestionReason } from "@/shared/keyword-suggestions";
+import { keepAliveWhileAwaited } from "@/server/lib/keepAlive";
 
 const MAX_SUGGESTIONS = 10;
 // A longer search returns results that drift off topic, so only short seed
@@ -141,7 +141,7 @@ async function generate(
     ),
   );
   // Keep the paid run, its billing and the save alive if the tab closes.
-  waitUntil(work.catch(() => undefined));
+  keepAliveWhileAwaited(work);
   await work;
 }
 

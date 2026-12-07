@@ -120,8 +120,7 @@ export function AiResearchSetupGate({
   }
   useEffect(() => {
     if (finishing) void loadSetupResults().finally(() => setFinishing(false));
-    // loadSetupResults only reads projectId, which keys this gate.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadSetupResults only reads projectId, which keys this gate
   }, [finishing]);
   if (setup.isPending) return null;
   if (setup.isError)

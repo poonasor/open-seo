@@ -3,6 +3,7 @@ import {
   getContactNameParts,
   updateLoopsContact,
 } from "@/server/email/loops-client";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 const LOOPS_TRANSACTIONAL_URL = "https://app.loops.so/api/v1/transactional";
 
@@ -65,7 +66,7 @@ async function sendLoopsTransactionalEmail({
     return;
   }
 
-  const errorPayload = await response.json().catch(() => null);
+  const errorPayload = await readJsonOrNull(response);
   console.error("Loops transactional email error:", {
     status: response.status,
     email,

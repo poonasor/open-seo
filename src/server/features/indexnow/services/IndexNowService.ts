@@ -3,6 +3,7 @@ import { normalizeAndValidateStartUrl } from "@/server/lib/audit/url-policy";
 import { publicFetch } from "@/server/lib/public-fetch";
 import { AppError } from "@/server/lib/errors";
 import { readBoundedText } from "@/server/lib/scrape";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 // IndexNow engines share every submission with each other, so one accepted
 // request reaches all of them. Bing goes first as the largest participant. Bing
@@ -93,7 +94,10 @@ async function checkKeyFile(host: string, key: string): Promise<KeyFileStatus> {
       : "unreachable";
   }
   if (!response.ok) {
-    void response.body?.cancel().catch(() => {});
+    if (response.body)
+      void bestEffort("indexnow_body_cancel_failed", response.body.cancel(), {
+        host,
+      });
     if (response.status === 404 || response.status === 410) return "missing";
     if (response.status >= 300 && response.status < 400) {
       const target = URL.parse(response.headers.get("location") ?? "", url);
@@ -105,7 +109,11 @@ async function checkKeyFile(host: string, key: string): Promise<KeyFileStatus> {
     }
     return "unknown";
   }
-  const body = await readBoundedText(response).catch(() => undefined);
+  const body = await bestEffort(
+    "indexnow_key_file_read_failed",
+    readBoundedText(response),
+    { host },
+  );
   if (body === undefined) return "unknown";
   return body?.trim() === key ? "found" : "wrong_content";
 }
@@ -202,9 +210,16 @@ async function postToEngine(
     return undefined;
   }
   if (response.ok) {
-    void response.body?.cancel().catch(() => {});
+    if (response.body)
+      void bestEffort("indexnow_body_cancel_failed", response.body.cancel(), {
+        host,
+      });
   } else {
-    const detail = await readBoundedText(response).catch(() => null);
+    const detail = await bestEffort(
+      "indexnow_error_body_read_failed",
+      readBoundedText(response),
+      { host },
+    );
     console.warn(
       `indexnow.submit ${endpoint} HTTP ${response.status} for ${host}: ${detail?.slice(0, 200) ?? ""}`,
     );

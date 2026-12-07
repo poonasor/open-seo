@@ -1,4 +1,3 @@
-import { waitUntil } from "cloudflare:workers";
 import { type BillingCustomerContext } from "@/server/billing/subscription";
 import type { ContextAuthor } from "@/types/schemas/projectContext";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
@@ -19,6 +18,7 @@ import {
   saveProjectWebsiteSetupSchema,
   type SaveProjectWebsiteSetup,
 } from "@/types/schemas/projectWebsite";
+import { keepAliveWhileAwaited } from "@/server/lib/keepAlive";
 
 async function requireProject(
   customer: BillingCustomerContext,
@@ -44,7 +44,7 @@ async function research(
   );
   // Keep provider work and final settlement alive within the request's
   // background grace period if the client disconnects, as the shared meter does.
-  waitUntil(work.catch(() => undefined));
+  keepAliveWhileAwaited(work);
   return work;
 }
 async function save(

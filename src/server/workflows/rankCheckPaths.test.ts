@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkflowStep } from "cloudflare:workers";
 import type { RankCheckTaskInput } from "@/server/lib/dataforseo";
 import { retryRankChecks } from "./rankCheckRetries";
+import { testDouble } from "@/testing/testDouble";
 
 const mocks = vi.hoisted(() => ({
   getSnapshotsForRun: vi.fn(),
@@ -30,8 +31,7 @@ vi.mock("@/server/workflows/pgStep", () => ({
   ) => fn(),
 }));
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only sleep is reached; pgStep is mocked
-const step = { sleep: vi.fn() } as unknown as WorkflowStep;
+const step = testDouble<WorkflowStep>({ sleep: vi.fn() });
 
 function checkContext(
   keywordIds: string[],

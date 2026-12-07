@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 // The Better Auth routes that take a password guess or send an email to an
 // address the caller names. Sign-up has its own Turnstile and email checks.
@@ -38,12 +39,7 @@ export async function throttleAuthRequest(
   if (ip) keys.push(ip);
   // A clone, so Better Auth still reads the body. /reset-password carries a
   // token instead of an email, and is counted per IP alone.
-  const body = bodySchema.safeParse(
-    await request
-      .clone()
-      .json()
-      .catch(() => null),
-  );
+  const body = bodySchema.safeParse(await readJsonOrNull(request.clone()));
   if (body.success) keys.push(`email:${body.data.email.trim().toLowerCase()}`);
 
   for (const key of keys) {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkflowStep } from "cloudflare:workers";
 import { AiVisibilityWorkflow } from "./AiVisibilityWorkflow";
+import { testDouble } from "@/testing/testDouble";
 
 const mocks = vi.hoisted(() => ({
   prepare: vi.fn(),
@@ -64,11 +65,10 @@ function execute() {
   // The mocked base and pgStep use no execution context, bindings, or step methods besides the sleeps.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- minimal test runtime boundary
   const workflow = new AiVisibilityWorkflow({} as ExecutionContext, {} as Env);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- pgStep is mocked; only the sleeps execute
-  const step = {
+  const step = testDouble<WorkflowStep>({
     sleep: mocks.sleep,
     sleepUntil: mocks.sleepUntil,
-  } as unknown as WorkflowStep;
+  });
   return workflow.run(
     {
       payload: { runId: "run", customer },

@@ -5,6 +5,7 @@ import {
   toModelOutput,
   waitingAuditStatusTool,
 } from "./samChatTools";
+import { testDouble } from "@/testing/testDouble";
 
 const readPages = vi.hoisted(() => vi.fn());
 vi.mock("@/server/lib/scrape", () => ({ readPages }));
@@ -32,8 +33,7 @@ const completed = {
 
 function buildTool(outputs: unknown[]) {
   const execute = vi.fn(() => Promise.resolve(outputs.shift()));
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper only touches execute
-  const tool = waitingAuditStatusTool(() => ({ execute }) as unknown as Tool);
+  const tool = waitingAuditStatusTool(() => testDouble<Tool>({ execute }));
   return { tool, execute };
 }
 

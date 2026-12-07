@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_KEYWORDS_PER_CONFIG } from "@/shared/rank-tracking";
 import { runScheduledRankChecks } from "./scheduledRankChecks";
+import { testDouble } from "@/testing/testDouble";
 
 type DueConfigRow = {
   id: string;
@@ -74,8 +75,7 @@ vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: mocks.isHostedServerAuthMode,
 }));
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double for the workflow binding
-const testEnv = { RANK_CHECK_WORKFLOW: {} } as unknown as Env;
+const testEnv = testDouble<Env>({ RANK_CHECK_WORKFLOW: {} });
 
 function dueConfig(overrides: Partial<DueConfigRow> = {}): DueConfigRow {
   return {

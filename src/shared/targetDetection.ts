@@ -15,16 +15,14 @@ export function detectTarget(rawInput: string): DetectedTarget {
   const looksLikeDomain =
     trimmed.length > 0 && !/\s/.test(trimmed) && trimmed.includes(".");
 
-  if (looksLikeDomain) {
-    try {
-      const hostname = normalizeDomain(trimmed);
-      if (hostname.includes(".")) {
-        return { type: "domain", value: hostname };
-      }
-    } catch {
-      // Fall through to keyword.
-    }
+  const keyword: DetectedTarget = { type: "keyword", value: trimmed };
+  if (!looksLikeDomain) return keyword;
+  try {
+    const hostname = normalizeDomain(trimmed);
+    return hostname.includes(".")
+      ? { type: "domain", value: hostname }
+      : keyword;
+  } catch {
+    return keyword;
   }
-
-  return { type: "keyword", value: trimmed };
 }

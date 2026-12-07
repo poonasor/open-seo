@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteProjectAiObjects } from "./aiVisibilityStorage";
 import { pruneAiVisibility } from "./aiVisibilityRetention";
+import { testDouble } from "@/testing/testDouble";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -49,8 +50,7 @@ describe("AI visibility storage", () => {
         truncated: false,
       });
     const remove = vi.fn();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this helper uses only list and delete on the bucket
-    const bucket = { list, delete: remove } as unknown as R2Bucket;
+    const bucket = testDouble<R2Bucket>({ list, delete: remove });
     expect(await deleteProjectAiObjects(bucket, "project-a")).toBe(2);
     expect(list).toHaveBeenNthCalledWith(2, {
       prefix: "ai-visibility/project-a/",

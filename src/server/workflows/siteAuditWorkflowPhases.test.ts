@@ -71,6 +71,7 @@ import { getAuditScratchpad } from "@/server/features/audit/AuditScratchpad";
 import { runCrawlPhase } from "@/server/workflows/siteAuditWorkflowCrawl";
 import { runMultipageChecks } from "@/server/lib/audit/issues/multipage";
 import { AuditStatus } from "@/shared/audit-status";
+import { testDouble } from "@/testing/testDouble";
 
 const PHASE_PARAMS = {
   auditId: "audit-1",
@@ -143,7 +144,7 @@ describe("runLighthousePhase", () => {
       .mockResolvedValueOnce(undefined);
 
     // pgStep is mocked above, so the opaque WorkflowStep object is never read.
-    // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion -- pgStep is mocked, so the WorkflowStep is never read
     await runLighthousePhase({} as never, PHASE_PARAMS);
 
     expect(fetchLighthouseResultMock).toHaveBeenCalledTimes(2);
@@ -183,7 +184,7 @@ describe("runLighthousePhase", () => {
     );
 
     // pgStep is mocked above, so the opaque WorkflowStep object is never read.
-    // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion -- pgStep is mocked, so the WorkflowStep is never read
     await runLighthousePhase({} as never, PHASE_PARAMS);
 
     // Only the surviving URL's pair was fetched; the failed step's checks
@@ -192,7 +193,7 @@ describe("runLighthousePhase", () => {
     expect(insertLighthouseResultsMock).toHaveBeenCalledTimes(1);
     // vi.fn() mock calls are untyped; the mocked storeLighthouseResult above
     // passes fetch results through as rows.
-    // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
+    // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion -- vi.fn() mock calls are untyped
     const inserted = insertLighthouseResultsMock.mock
       .calls[0]?.[1] as LighthouseResult[];
     expect(inserted).toHaveLength(4);
@@ -221,11 +222,12 @@ async function runPhasesAfterCrawl(hasUnreadShells: boolean) {
     .fn()
     .mockResolvedValue({ brokenLinks: [], orphanPages: [] });
   // Only these two scratchpad methods are reached after mocked discovery/crawl.
-  // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
-  vi.mocked(getAuditScratchpad).mockReturnValue({
-    runFinalizeChecks: finalize,
-    destroy: vi.fn(),
-  } as unknown as ReturnType<typeof getAuditScratchpad>);
+  vi.mocked(getAuditScratchpad).mockReturnValue(
+    testDouble<ReturnType<typeof getAuditScratchpad>>({
+      runFinalizeChecks: finalize,
+      destroy: vi.fn(),
+    }),
+  );
   pgStepMock.mockImplementation(
     async (
       _step: unknown,
@@ -239,7 +241,7 @@ async function runPhasesAfterCrawl(hasUnreadShells: boolean) {
     },
   );
   // pgStep is mocked, so no WorkflowStep implementation is needed.
-  // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion -- pgStep is mocked, so the WorkflowStep is never read
   await runAuditPhases({} as never, {
     ...PHASE_PARAMS,
     config: { maxPages: 50, lighthouseStrategy: "none" },

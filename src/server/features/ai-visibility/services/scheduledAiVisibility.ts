@@ -5,6 +5,7 @@ import { AiVisibilityError } from "./aiVisibilityErrors";
 import { activeAiPrompts, trackerEngines } from "./aiVisibilityConfiguration";
 import { startRun } from "./aiVisibilityRuns";
 import { computeNextCheckAt } from "@/shared/rank-tracking";
+import { bestEffort } from "@/server/lib/bestEffort";
 
 // Answers admitted per tick. Like rank tracking's task-unit budget, it keeps
 // task_get polling under DataForSEO's 2,000 requests a minute; the first start
@@ -70,14 +71,16 @@ export async function runScheduledAiVisibility() {
           trackerId: tracker.id,
           error: describeError(error),
         });
-      await repo
-        .updateTracker(tracker.id, {
+      await bestEffort(
+        "ai_visibility_skip_reason_write_failed",
+        repo.updateTracker(tracker.id, {
           lastSkipReason:
             error instanceof AiVisibilityError
               ? error.message
               : "The scheduled check could not start.",
-        })
-        .catch(() => undefined);
+        }),
+        { trackerId: tracker.id },
+      );
     }
   }
 }

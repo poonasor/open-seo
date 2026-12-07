@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { sort } from "remeda";
-import type { runBatch } from "@/db/runBatch";
+import { sqliteRunBatch } from "@/testing/sqliteBatch";
 
 /**
  * In-memory SQLite with every production migration applied, so AI visibility
@@ -24,13 +24,7 @@ export async function createAiVisibilityTestDb() {
     );
   const db = drizzle(client);
   /** Runs the production statements in order against SQLite. */
-  const batch: typeof runBatch = async (build) => {
-    const results: unknown[] = [];
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- libsql exposes the D1 SQLite query-builder surface the repositories use
-    const tx = db as unknown as Parameters<typeof build>[0];
-    for (const statement of build(tx)) results.push(await statement);
-    return results;
-  };
+  const batch = sqliteRunBatch(db);
   /** Clears every row, then adds organization "organization" and its project "project". */
   const seedProject = () =>
     client.executeMultiple(`

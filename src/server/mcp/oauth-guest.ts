@@ -20,6 +20,7 @@ import {
   jsonResponse,
   resolveContextForConsent,
 } from "@/server/mcp/oauth-grant";
+import { readJsonOrNull } from "@/server/lib/readJsonOrNull";
 
 const guestRequestSchema = z.object({
   query: z.string(),
@@ -42,9 +43,7 @@ export async function handleOAuthGuestRequest(
   if (!csrfProtected(request)) {
     return jsonResponse({ error: "Invalid request origin" }, { status: 403 });
   }
-  const body = guestRequestSchema.safeParse(
-    await request.json().catch(() => null),
-  );
+  const body = guestRequestSchema.safeParse(await readJsonOrNull(request));
   if (!body.success) {
     return jsonResponse({ error: "Invalid request" }, { status: 400 });
   }
