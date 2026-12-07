@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBaseline, checkSource, defaultFiles } from "./guardrails.mjs";
+import { applyBaseline, checkSource } from "./guardrails.mjs";
 
 // Each case is a mistake this repo actually shipped (quoted from main before
 // the guardrails PR), then the supported way that replaced it.
