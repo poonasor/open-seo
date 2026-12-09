@@ -41,6 +41,8 @@ services:
       # 20 s; celld's 10 s default allows about 7 s. The cost: after a restart
       # the database can take this long to answer again.
       CELLD_TTL_MS: "30000"
+      # Delete superseded LTX epochs older than 7 days (denoland/celld#240).
+      CELLD_LTX_RETENTION_SECS: "604800"
       RUST_LOG: warn,cell_console=info
     mem_limit: 2g
     logging:
