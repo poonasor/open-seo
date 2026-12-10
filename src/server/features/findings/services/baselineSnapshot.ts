@@ -20,7 +20,7 @@ type BaselineTopQuery = {
   clicks: number;
   impressions: number;
   ctr: number;
-  position: number;
+  position: number | null;
 };
 
 type BaselineMetrics = {
@@ -107,22 +107,25 @@ export async function queryPagePerformance(
         clicks: row.clicks,
         impressions: row.impressions,
         ctr: row.ctr,
-        position: row.position,
+        position: row.position ?? null,
       },
     ];
   });
   const impressions = queries.reduce((sum, q) => sum + q.impressions, 0);
   const clicks = queries.reduce((sum, q) => sum + q.clicks, 0);
+  let positionImpressions = 0;
+  let weightedPosition = 0;
+  for (const query of queries) {
+    if (query.position === null) continue;
+    positionImpressions += query.impressions;
+    weightedPosition += query.position * query.impressions;
+  }
   return {
     clicks,
     impressions,
     ctr: impressions > 0 ? clicks / impressions : 0,
-    // Impression-weighted, because a query seen twice matters twice.
     position:
-      impressions > 0
-        ? queries.reduce((sum, q) => sum + q.position * q.impressions, 0) /
-          impressions
-        : 0,
+      positionImpressions > 0 ? weightedPosition / positionImpressions : 0,
     topQueries: queries.slice(0, TOP_QUERIES),
   };
 }

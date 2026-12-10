@@ -323,6 +323,34 @@ describe("baseline at Live", () => {
     expect(providerMocks.createDataforseoClient).not.toHaveBeenCalled();
   });
 
+  it("keeps traffic from unranked rows without diluting average position", async () => {
+    providerMocks.querySearchAnalytics.mockResolvedValue([
+      { keys: ["unranked query"], clicks: 3, impressions: 30, ctr: 0.1 },
+      {
+        keys: ["ranked query"],
+        clicks: 2,
+        impressions: 10,
+        ctr: 0.2,
+        position: 5,
+      },
+    ]);
+    const { measurements } = await goLive({
+      targetPage: "https://example.com/pricing",
+    });
+
+    expect(measurements[0].metrics).toMatchObject({
+      searchConsole: {
+        clicks: 5,
+        impressions: 40,
+        position: 5,
+        topQueries: [
+          { query: "unranked query", position: null },
+          { query: "ranked query", position: 5 },
+        ],
+      },
+    });
+  });
+
   it("stores data missing when Search Console is not connected and still goes live", async () => {
     providerMocks.getByProjectId.mockResolvedValue(null);
 

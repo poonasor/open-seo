@@ -295,7 +295,12 @@ async function getWeeklyPerformance(input: {
       previousDays.push(row);
     }
   }
-  if (!days.some((row) => row.impressions > 0)) return null;
+  if (
+    !days.some((row) => row.impressions > 0) &&
+    !previousDays.some((row) => row.impressions > 0)
+  ) {
+    return null;
+  }
 
   const [queries, previousQueries, pages, previousPages] = await Promise.all([
     query(

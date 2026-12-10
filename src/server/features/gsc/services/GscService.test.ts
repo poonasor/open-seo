@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GscSearchAnalyticsRow } from "@/server/lib/gscClient";
 import { GscApiError, GscTokenError } from "@/server/lib/gscErrors";
 import { GscService } from "./GscService";
 
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => {
   const getUserInfoEmail =
     vi.fn<(opts: GscClientOptions) => Promise<string | null>>();
   const querySearchAnalytics =
-    vi.fn<(opts: GscClientOptions) => Promise<never[]>>();
+    vi.fn<(opts: GscClientOptions) => Promise<GscSearchAnalyticsRow[]>>();
   const inspectUrl = vi.fn<(url: string) => Promise<object>>();
   const dbSelect = vi.fn(() => ({
     from: vi.fn(() => ({
@@ -345,6 +346,46 @@ describe("GscService.getPerformance", () => {
       rowLimit: 25000,
     });
     expect(result.request.rowLimit).toBe(25000);
+  });
+});
+
+describe("GscService.getWeeklyPerformance", () => {
+  const input = {
+    projectId: "p1",
+    range: { startDate: "2026-01-08", endDate: "2026-01-14" },
+    previousRange: { startDate: "2026-01-01", endDate: "2026-01-07" },
+    comparisonRowLimit: 100,
+  };
+
+  beforeEach(() => {
+    mocks.getByProjectId.mockResolvedValue({
+      siteUrl: "https://x/",
+      connectedByUserId: "u1",
+      gscAccountId: "sub-a",
+    });
+    mocks.querySearchAnalytics.mockResolvedValue([]);
+  });
+
+  it("keeps the comparison when only the previous week has impressions", async () => {
+    const previousDay = {
+      keys: ["2026-01-07"],
+      impressions: 10,
+      clicks: 1,
+      ctr: 0.1,
+    };
+    mocks.querySearchAnalytics.mockResolvedValueOnce([previousDay]);
+
+    await expect(GscService.getWeeklyPerformance(input)).resolves.toMatchObject(
+      {
+        days: [],
+        previousDays: [previousDay],
+      },
+    );
+  });
+
+  it("skips detail queries when neither week has impressions", async () => {
+    await expect(GscService.getWeeklyPerformance(input)).resolves.toBeNull();
+    expect(mocks.querySearchAnalytics).toHaveBeenCalledTimes(1);
   });
 });
 
