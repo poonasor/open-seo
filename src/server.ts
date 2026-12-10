@@ -32,6 +32,10 @@ import {
   handleAutumnWebhookRequest,
 } from "@/server/billing/autumn-webhook";
 import {
+  LOOPS_WEBHOOK_PATH,
+  handleLoopsWebhookRequest,
+} from "@/server/email/loops-webhook";
+import {
   STRIPE_PROJECTS_PATH_PREFIX,
   handleStripeProjectsRequest,
 } from "@/server/stripe-projects/handler";
@@ -93,7 +97,7 @@ async function appFetch(request: Request): Promise<Response> {
 
 const openSeoOAuthProvider = createOpenSeoOAuthProvider(appFetch);
 
-// Authorize a SAM agent connection in the Worker, before it reaches the Durable
+// Authorize a Sam agent connection in the Worker, before it reaches the Durable
 // Object. The DO instance name is the sessionId (set client-side); we resolve
 // the session here and authorize the caller against the session's project via
 // the same canonical project-access check the rest of the app uses, so the DO
@@ -135,7 +139,7 @@ function authorizeChatAgent(
   return new Response("Forbidden", { status: 403 });
 }
 
-// Route /agents/* to the SAM chat DO. Auth happens here (both the WS upgrade
+// Route /agents/* to the Sam chat DO. Auth happens here (both the WS upgrade
 // and any HTTP message-history fetch), keeping it off the OAuth wrapper and
 // TanStack route guard below.
 async function routeChatAgents(request: Request, env: Env): Promise<Response> {
@@ -240,6 +244,10 @@ async function handleAppRequest(
     return handleAutumnWebhookRequest(publicRequest);
   }
 
+  if (isHostedAuthMode(authMode) && pathname === LOOPS_WEBHOOK_PATH) {
+    return handleLoopsWebhookRequest(publicRequest);
+  }
+
   if (
     isHostedAuthMode(authMode) &&
     pathname.startsWith(STRIPE_PROJECTS_PATH_PREFIX)
@@ -274,7 +282,8 @@ async function handleAppRequest(
 export { RankCheckWorkflow } from "./server/workflows/RankCheckWorkflow";
 export { AiVisibilityWorkflow } from "./server/workflows/AiVisibilityWorkflow";
 export { LocalRankWorkflow } from "./server/workflows/LocalRankWorkflow";
-// Durable Object class for the SAM in-app agent (Agents SDK).
+export { WeeklyReportWorkflow } from "./server/workflows/WeeklyReportWorkflow";
+// Durable Object class for the Sam in-app agent (Agents SDK).
 export { SamChatAgent } from "./server/features/sam/SamChatAgent";
 
 // Daily OAuth KV garbage collection; must match a trigger in wrangler.jsonc.
@@ -369,6 +378,11 @@ export default {
         const { runScheduledRemeasures } =
           await import("@/server/features/findings/services/remeasure");
         await runScheduledRemeasures();
+      }),
+      withPgClient(async () => {
+        const { enqueueWeeklyReportWorkflow } =
+          await import("@/server/features/weekly-report/sendWeeklyReports");
+        await enqueueWeeklyReportWorkflow(env);
       }),
     ]);
     for (const result of checks)
