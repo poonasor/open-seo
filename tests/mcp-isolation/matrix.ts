@@ -83,6 +83,7 @@ export function foreignProjectCalls(b: Tenant, seeded: SeededData): ToolCall[] {
     },
     { name: "export_ai_visibility_data", arguments: { projectId } },
     { name: "get_audit_status", arguments: { projectId } },
+    { name: "archive_project", arguments: { projectId } },
     ...foreignFindingCalls(projectId, seeded.findingId),
     // A fresh number under B's prefix: the project gate comes first.
     {
