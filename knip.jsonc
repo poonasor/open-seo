@@ -11,6 +11,8 @@
     // Cloudflare Vite plugin 2.x (AUTH_MODE=everyapp)
     "everyapp.config.ts",
     "cloudflare.config.ts",
+    // Disposable-Postgres rehearsal, invoked by `pnpm test:pg-qa` on Woodpecker.
+    "vitest.postgres-qa.config.ts",
     // Detect Tanstack Start Routes
     "src/routes/**/*.ts",
     "src/routes/**/*.tsx",

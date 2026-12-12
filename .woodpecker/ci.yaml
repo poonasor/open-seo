@@ -7,6 +7,16 @@ when:
     branch: main
   - event: manual
 
+# Disposable Postgres for the fork-ledger rehearsal only. The container is
+# created with the pipeline and destroyed with it. It has no live data.
+services:
+  - name: qa-postgres
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qa
+      POSTGRES_PASSWORD: qa
+      POSTGRES_DB: qa
+
 steps:
   - name: ci
     image: node:22-bookworm
@@ -14,11 +24,16 @@ steps:
       # In the container `localhost` can bind to ::1 while the web prerender crawler dials 127.0.0.1
       # (ECONNREFUSED in `web build`). Prefer IPv4 for DNS results.
       NODE_OPTIONS: --dns-result-order=ipv4first
+      # Synthetic database on the qa-postgres service above. Not a credential.
+      POSTGRES_DATABASE_URL: postgres://qa:qa@qa-postgres:5432/qa
     commands:
       - corepack enable
       - pnpm install --frozen-lockfile
       - pnpm run ci:check
       - pnpm run test:ci
+      # Pre-sync Postgres ledger, retention, foreign keys, no-op rerun,
+      # and two signed-in fixture tenants. Needs qa-postgres.
+      - pnpm run test:pg-qa
       # leanWorkerBundle generateBundle assertion (eager-bundle guard)
       - pnpm vite build
       - pnpm build:standalone
