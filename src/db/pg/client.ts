@@ -71,6 +71,11 @@ export async function withPgClient<T>(fn: () => Promise<T>): Promise<T> {
   if (pgClientStore.getStore()) {
     return fn();
   }
+  // Node tests set this so the per-request socket closes after the call.
+  // Workers never do: the isolate drops the socket, and ending it here would
+  // break a response that is still streaming. Unset keeps postgres.js's
+  // default (no idle timeout).
+  const idleTimeout = Number(process.env.POSTGRES_IDLE_TIMEOUT);
   const sql = withQueryRetries(
     postgres(getPostgresConnectionString(), {
       max: 1,
@@ -79,6 +84,9 @@ export async function withPgClient<T>(fn: () => Promise<T>): Promise<T> {
       // withQueryRetries gets its turn within the request's lifetime instead
       // of hanging on postgres.js's 30s default during a failover.
       connect_timeout: 10,
+      ...(Number.isFinite(idleTimeout) && idleTimeout > 0
+        ? { idle_timeout: idleTimeout }
+        : {}),
     }),
   );
   return pgClientStore.run({ sql, db: createPgDb(sql) }, fn);
