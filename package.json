@@ -49,6 +49,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ci": "vitest run --reporter=dot",
+    "test:pg-qa": "vitest run --config vitest.postgres-qa.config.ts --maxWorkers=2 --reporter=dot",
     "test:standalone:gateway": "node --test scripts/celld/runtime/crawl-gateway.test.mjs",
     "test:standalone:runtime": "sh scripts/celld/conformance/conformance.sh",
     "test:e2e": "playwright test -c tests/playwright.config.ts",
