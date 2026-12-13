@@ -168,9 +168,10 @@ async function sessionHeaders(tenant: FixtureTenant) {
 beforeAll(async () => {
   const serverUrl = qaServerUrl();
   adminSql = await openPostgres(serverUrl);
-  disposableDb = disposableDatabaseName();
-  await adminSql.unsafe(`create database ${quotedIdent(disposableDb)}`);
-  const appUrl = urlForDatabase(serverUrl, disposableDb);
+  const candidateDb = disposableDatabaseName();
+  const appUrl = urlForDatabase(serverUrl, candidateDb);
+  await adminSql.unsafe(`create database ${quotedIdent(candidateDb)}`);
+  disposableDb = candidateDb;
   qa.connectionString = appUrl;
   sql = await openPostgres(appUrl);
 

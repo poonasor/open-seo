@@ -100,8 +100,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // `cpSync` read or overwrite `.sql` files outside the migration directory.
 const MIGRATION_TAG = /^[0-9]{4}_[a-z0-9_]+$/;
 
+function isSafeMigrationTag(tag: unknown): tag is string {
+  return (
+    typeof tag === "string" &&
+    MIGRATION_TAG.test(tag) &&
+    !tag.includes("..") &&
+    !tag.includes("/") &&
+    !tag.includes("\\")
+  );
+}
+
 function migrationFilename(tag: string): string {
-  if (!MIGRATION_TAG.test(tag)) {
+  if (!isSafeMigrationTag(tag)) {
     throw new Error(
       `Postgres migration tag must be one filename inside the migration directory: ${JSON.stringify(tag)}`,
     );
@@ -115,8 +125,7 @@ function isJournalEntry(value: unknown): value is JournalEntry {
     typeof value.idx === "number" &&
     typeof value.version === "string" &&
     typeof value.when === "number" &&
-    typeof value.tag === "string" &&
-    MIGRATION_TAG.test(value.tag) &&
+    isSafeMigrationTag(value.tag) &&
     typeof value.breakpoints === "boolean"
   );
 }
