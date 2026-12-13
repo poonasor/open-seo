@@ -24,8 +24,10 @@ steps:
       # In the container `localhost` can bind to ::1 while the web prerender crawler dials 127.0.0.1
       # (ECONNREFUSED in `web build`). Prefer IPv4 for DNS results.
       NODE_OPTIONS: --dns-result-order=ipv4first
-      # Synthetic database on the qa-postgres service above. Not a credential.
-      POSTGRES_DATABASE_URL: postgres://qa:qa@qa-postgres:5432/qa
+      # Admin connection on the disposable qa-postgres service. The rehearsal
+      # creates and drops its own database from this URL and does not read
+      # POSTGRES_DATABASE_URL. The password matches POSTGRES_PASSWORD above.
+      POSTGRES_QA_DATABASE_URL: postgres://qa:qa@qa-postgres:5432/qa
     commands:
       - corepack enable
       - pnpm install --frozen-lockfile

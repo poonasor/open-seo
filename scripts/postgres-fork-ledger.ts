@@ -95,6 +95,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+// Drizzle tags are a single filename, like `0057_report_skills_outdated`.
+// Path separators and `..` are rejected so a tampered journal cannot make
+// `cpSync` read or overwrite `.sql` files outside the migration directory.
+const MIGRATION_TAG = /^[0-9]{4}_[a-z0-9_]+$/;
+
+function migrationFilename(tag: string): string {
+  if (!MIGRATION_TAG.test(tag)) {
+    throw new Error(
+      `Postgres migration tag must be one filename inside the migration directory: ${JSON.stringify(tag)}`,
+    );
+  }
+  return tag;
+}
+
 function isJournalEntry(value: unknown): value is JournalEntry {
   if (!isRecord(value)) return false;
   return (
@@ -102,6 +116,7 @@ function isJournalEntry(value: unknown): value is JournalEntry {
     typeof value.version === "string" &&
     typeof value.when === "number" &&
     typeof value.tag === "string" &&
+    MIGRATION_TAG.test(value.tag) &&
     typeof value.breakpoints === "boolean"
   );
 }
@@ -118,6 +133,13 @@ export function readPgJournal(folder = "drizzle/pg"): PgJournal {
   const parsed: unknown = JSON.parse(
     readFileSync(join(folder, "meta/_journal.json"), "utf8"),
   );
+  if (isRecord(parsed) && Array.isArray(parsed.entries)) {
+    for (const entry of parsed.entries) {
+      if (isRecord(entry) && typeof entry.tag === "string") {
+        migrationFilename(entry.tag);
+      }
+    }
+  }
   if (!isPgJournal(parsed)) {
     throw new Error(`Postgres journal in ${folder} is not a drizzle journal`);
   }
@@ -159,10 +181,8 @@ export function writeBaselineLedger(
   const { baseline } = splitPreSyncLedger(journal.entries);
   mkdirSync(join(destination, "meta"), { recursive: true });
   for (const entry of baseline) {
-    cpSync(
-      join(source, `${entry.tag}.sql`),
-      join(destination, `${entry.tag}.sql`),
-    );
+    const tag = migrationFilename(entry.tag);
+    cpSync(join(source, `${tag}.sql`), join(destination, `${tag}.sql`));
   }
   const sliced: PgJournal = {
     version: journal.version,

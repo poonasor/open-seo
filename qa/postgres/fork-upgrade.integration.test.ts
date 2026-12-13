@@ -24,6 +24,7 @@ import {
 const qa = vi.hoisted(() => ({
   secret: "open-seo-qa-fixture-secret-32chr",
   baseUrl: "http://127.0.0.1:3999",
+  connectionString: "",
 }));
 
 vi.mock("cloudflare:workers", () => ({
@@ -33,7 +34,9 @@ vi.mock("cloudflare:workers", () => ({
     BETTER_AUTH_SECRET: qa.secret,
     BETTER_AUTH_URL: qa.baseUrl,
     HYPERDRIVE: {
-      connectionString: process.env.POSTGRES_DATABASE_URL ?? "",
+      get connectionString() {
+        return qa.connectionString;
+      },
     },
   },
   waitUntil: (promise: Promise<unknown>) => {
@@ -49,12 +52,52 @@ process.env.POSTGRES_IDLE_TIMEOUT = "1";
 
 type Sql = ReturnType<typeof postgres>;
 
-const databaseUrl = process.env.POSTGRES_DATABASE_URL ?? "";
 const ledger = splitPreSyncLedger(readPgJournal().entries);
 
 let sql: Sql | undefined;
+let adminSql: Sql | undefined;
+let disposableDb: string | undefined;
 let ledgerDir: string | undefined;
 let beforeUpgrade: Awaited<ReturnType<typeof stableRows>> | undefined;
+
+function qaServerUrl(): string {
+  const url = process.env.POSTGRES_QA_DATABASE_URL?.trim() ?? "";
+  if (!url) {
+    throw new Error(
+      "POSTGRES_QA_DATABASE_URL is required. It must name the disposable QA server. POSTGRES_DATABASE_URL is not used.",
+    );
+  }
+  return url;
+}
+
+function disposableDatabaseName(): string {
+  const name = `oseo_qa_${process.pid}_${Date.now().toString(36)}`;
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(name)) {
+    throw new Error("Refusing to create a database with an unsafe name");
+  }
+  return name;
+}
+
+function quotedIdent(name: string): string {
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(name)) {
+    throw new Error(
+      "Refusing to touch a database whose name is not a single identifier",
+    );
+  }
+  return `"${name}"`;
+}
+
+function urlForDatabase(serverUrl: string, database: string): string {
+  const url = new URL(serverUrl);
+  const adminName = url.pathname.replace(/^\//, "");
+  if (database === adminName) {
+    throw new Error(
+      "Disposable database name collided with the QA server database",
+    );
+  }
+  url.pathname = `/${database}`;
+  return url.href;
+}
 
 function postgresCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null || !("code" in error)) {
@@ -123,15 +166,13 @@ async function sessionHeaders(tenant: FixtureTenant) {
 }
 
 beforeAll(async () => {
-  if (!databaseUrl) {
-    throw new Error(
-      "POSTGRES_DATABASE_URL is required. Woodpecker sets it to the disposable qa-postgres service.",
-    );
-  }
-  sql = await openPostgres(databaseUrl);
-  await sql`drop schema if exists drizzle cascade`;
-  await sql`drop schema if exists public cascade`;
-  await sql`create schema public`;
+  const serverUrl = qaServerUrl();
+  adminSql = await openPostgres(serverUrl);
+  disposableDb = disposableDatabaseName();
+  await adminSql.unsafe(`create database ${quotedIdent(disposableDb)}`);
+  const appUrl = urlForDatabase(serverUrl, disposableDb);
+  qa.connectionString = appUrl;
+  sql = await openPostgres(appUrl);
 
   ledgerDir = mkdtempSync(join(tmpdir(), "pg-baseline-"));
   writeBaselineLedger(ledgerDir);
@@ -151,8 +192,31 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  if (sql) await sql.end();
-  if (ledgerDir) rmSync(ledgerDir, { recursive: true, force: true });
+  const app = sql;
+  const admin = adminSql;
+  const created = disposableDb;
+  const dir = ledgerDir;
+  sql = undefined;
+  adminSql = undefined;
+  disposableDb = undefined;
+  ledgerDir = undefined;
+  try {
+    if (app) await app.end();
+  } finally {
+    try {
+      if (admin && created) {
+        await admin.unsafe(
+          `drop database if exists ${quotedIdent(created)} with (force)`,
+        );
+      }
+    } finally {
+      try {
+        if (admin) await admin.end();
+      } finally {
+        if (dir) rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  }
 });
 
 describe("postgres fork upgrade", () => {
@@ -201,9 +265,25 @@ describe("postgres fork upgrade", () => {
 
     const applied = await migrationCount(client);
     const retained = await stableRows(client);
+    const weeklyBefore = await client`
+      select user_id, week_start, project_id, status, updated_at
+      from weekly_report_sends
+      where user_id = ${FIXTURE_TENANTS[0].userId}
+        and week_start = '2026-01-05'
+      order by user_id, week_start
+    `;
+    expect(weeklyBefore).toHaveLength(1);
     await migrate(drizzle(client), { migrationsFolder: "drizzle/pg" });
     expect(await migrationCount(client)).toBe(applied);
     expect(await stableRows(client)).toEqual(retained);
+    const weeklyAfter = await client`
+      select user_id, week_start, project_id, status, updated_at
+      from weekly_report_sends
+      where user_id = ${FIXTURE_TENANTS[0].userId}
+        and week_start = '2026-01-05'
+      order by user_id, week_start
+    `;
+    expect(weeklyAfter).toEqual(weeklyBefore);
   });
 
   it("shows each signed-in tenant only the projects in their own organization", async () => {
