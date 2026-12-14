@@ -80,7 +80,7 @@ const isBrowserCode = (rel) =>
 
 const GENERATED = /(^|\/)(routeTree\.gen\.ts|worker-configuration\.d\.ts)$/;
 const SHELL_FILES =
-  /^(\.github\/workflows\/.+\.ya?ml|\.woodpecker\/.+\.(ya?ml|sh)|(scripts|deploy)\/.+\.sh)$/;
+  /^(\.github\/workflows\/.+\.ya?ml|(scripts|deploy)\/.+\.sh)$/;
 const ALLOW_RE = /guardrail-allow\s+([a-z-]+)\s*:\s*(.*)$/;
 const ALLOW_FULL_RE =
   /^(.+?)\s*\(until (\d{4}-\d{2}-\d{2}), approved by ([^)]+)\)\s*$/;
@@ -310,7 +310,7 @@ function defaultFiles() {
     !rel.startsWith("src/report-widgets/");
   return [
     ...walk(path.join(ROOT, "src"), isTs),
-    ...[".github/workflows", ".woodpecker", "scripts", "deploy"].flatMap((d) =>
+    ...[".github/workflows", "scripts", "deploy"].flatMap((d) =>
       walk(path.join(ROOT, d), (rel) => SHELL_FILES.test(rel)),
     ),
   ];

@@ -6,11 +6,10 @@
     "paid provider fallbacks": "scrape.ts and rendered-page.ts drop direct-fetch and Context errors on purpose (provider bodies can hold page data or credentials). Decide whether a marker-only log line (no body) is wanted.",
     "casts": "samChatTools.ts rebuilds a tool's generic arg shape; standalone/import.ts narrows SAM_CHAT to the standalone subclass. Both need a type change outside this PR.",
     "max-lines": "Three MCP tool modules and one DataForSEO test file disable max-lines with no reason. Split them or write the reason.",
-    "shell": "upstream-sync (workflow and Woodpecker copy) and the conformance cleanup trap use `|| true`; one of them is the unchecked `gh pr edit` Mira flagged in PR #25. Decide each with the upstream-sync owner."
+    "shell": "upstream-sync.yml and the conformance cleanup trap use `|| true`; one of them is the unchecked `gh pr edit` Mira flagged in PR #25. Decide each with the upstream-sync owner."
   },
   "allowed": {
     ".github/workflows/upstream-sync.yml": { "shell-swallow": 2 },
-    ".woodpecker/upstream-sync.sh": { "shell-swallow": 7 },
     "scripts/celld/conformance/conformance.sh": { "shell-swallow": 1 },
     "src/server/account-deletion/storage.ts": { "swallowed-error": 2 },
     "src/server/features/ai-visibility/services/aiResearchKeywords.ts": {

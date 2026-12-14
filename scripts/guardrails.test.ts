@@ -121,14 +121,14 @@ describe("test-only-import", () => {
 describe("shell-swallow", () => {
   it("flags the unchecked gh call Mira found in upstream-sync (PR #25)", () => {
     const before = `    gh pr edit "$num" --repo "$REPO" --remove-label "$LABEL" >/dev/null || true`;
-    expect(rules(".woodpecker/upstream-sync.sh", before)).toEqual([
+    expect(rules(".github/workflows/upstream-sync.yml", before)).toEqual([
       "shell-swallow",
     ]);
     expect(
       rules(".github/workflows/ci.yml", "      run: pnpm test || true"),
     ).toEqual(["shell-swallow"]);
     expect(
-      rules(".woodpecker/upstream-sync.sh", "# never write || true here"),
+      rules("scripts/upstream-sync.sh", "# never write || true here"),
     ).toEqual([]);
   });
 });
