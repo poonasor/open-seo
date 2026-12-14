@@ -5,13 +5,20 @@ name: Upstream sync
 # --force-with-lease so the pull request stays a merge of current main.
 # main is never pushed. A conflict aborts before that push.
 
-# Disabled on the poonasor fork (2026-11-17, jog runner retired): no GitHub
-# Actions runner serves this fork, so scheduled runs queued for 24h and were
-# cancelled instead of syncing. The sync now runs on self-hosted Woodpecker:
-# the cron `upstream-sync` (15 12 * * * daily, branch main) fires
-# .woodpecker/upstream-sync.yaml, which runs .woodpecker/upstream-sync.sh — a
-# port of the job below. Re-adding a trigger here would queue runs again
-# until a runner is registered.
+# Runs daily on a GitHub-hosted runner (this fork is public, so self-hosted
+# runners are off limits). It replaced the Woodpecker cron `upstream-sync`
+# (15 12 * * *) on 2026-12-14 and keeps that schedule.
+#
+# Token: the repository secret UPSTREAM_SYNC_TOKEN (a token with contents,
+# pull-requests and workflows write on this fork). It is needed because
+# upstream merges often touch .github/workflows, which the workflow
+# GITHUB_TOKEN may not push, and because pull requests the GITHUB_TOKEN opens
+# do not start CI. Without the secret the job falls back to GITHUB_TOKEN.
+
+on:
+  schedule:
+    - cron: "15 12 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,7 +33,7 @@ jobs:
   sync:
     # This file is for forks. On the upstream repo the merge would be a no-op.
     if: github.repository != 'every-app/open-seo'
-    runs-on: jog
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout fork main
@@ -35,11 +42,14 @@ jobs:
           ref: main
           # Full history so the upstream merge has real parents.
           fetch-depth: 0
+          # Pushes to sync/upstream use this token's stored credentials.
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
 
       - name: Merge upstream and open or update one pull request
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          SYNC_TOKEN_IS_PAT: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
           UPSTREAM_REPO: every-app/open-seo
           SYNC_BRANCH: sync/upstream
         run: |
@@ -143,15 +153,21 @@ jobs:
             } > "$body_file"
           }
 
+          if [[ "$SYNC_TOKEN_IS_PAT" == "true" ]]; then
+            token_note="This pull request is opened with the UPSTREAM_SYNC_TOKEN repository secret, so CI runs on it like any other pull request."
+          else
+            token_note="This pull request is opened with the workflow \`GITHUB_TOKEN\` because UPSTREAM_SYNC_TOKEN is not set. GitHub does not run other workflows for events that token causes, so CI does not start on this pull request. Close and reopen it, or push another commit, to run CI before merging."
+          fi
+
           write_clean_body() {
             cat > "$body_file" <<EOF
           Merges upstream \`${UPSTREAM_REPO}\` main (\`${upstream_sha}\`) into this fork's \`main\` for review.
 
           Fork \`main\` at this run: \`${fork_main}\`.
 
-          This pull request is opened with the workflow \`GITHUB_TOKEN\`. GitHub does not run other workflows for events that token causes, so CI does not start on this pull request. Close and reopen it, or push another commit, to run CI before merging.
+          ${token_note}
 
-          \`main\` is not force-pushed. Merge this pull request if the update looks right.
+          \`main\` is not force-pushed. Merge this pull request with a real merge commit, never a squash, so upstream main becomes an ancestor of main.
           EOF
           }
 

@@ -1,8 +1,8 @@
 import { defineConfig } from "vitest/config";
 
 // Disposable-Postgres rehearsal. Not part of `pnpm test:ci`: that suite has
-// no database. Woodpecker's `ci` pipeline starts qa-postgres and runs
-// `pnpm test:pg-qa`.
+// no database. The `pg-qa` job in .github/workflows/fork-ci.yml
+// starts qa-postgres and runs `pnpm test:pg-qa`.
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
