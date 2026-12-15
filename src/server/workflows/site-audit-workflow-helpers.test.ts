@@ -278,10 +278,13 @@ describe("crawlPage", () => {
             "Queued results retained " + retained + " bytes of source HTML");
         `,
       ],
-      { encoding: "utf8", timeout: 20_000 },
+      // Hang bound only: a load-starved CI runner can stretch this child many
+      // times its unloaded runtime into spawnSync ETIMEDOUT (the twin child in
+      // string-retention.test.ts hit that on 2026-12-13). Keep headroom.
+      { encoding: "utf8", timeout: 120_000 },
     );
 
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
-  }, 25_000);
+  }, 150_000);
 });
