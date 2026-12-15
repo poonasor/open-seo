@@ -70,12 +70,15 @@ describe("retained string memory", () => {
             scenario + " retained " + retained + " bytes of source strings");
         `,
         ],
-        { encoding: "utf8", timeout: 20_000 },
+        // The ceiling only bounds a hang: the child takes several seconds
+        // unloaded, and a load-starved CI runner once stretched it past 20 s
+        // into spawnSync ETIMEDOUT (red main, 2026-12-13). Keep headroom.
+        { encoding: "utf8", timeout: 120_000 },
       );
 
       expect(result.error).toBeUndefined();
       expect(result.status, result.stderr).toBe(0);
     },
-    25_000,
+    150_000,
   );
 });
