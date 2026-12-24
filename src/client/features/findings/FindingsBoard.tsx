@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { EmptyState } from "@/client/components/EmptyState";
+import { FlagIcon, MagnifyingGlassMinusIcon } from "@phosphor-icons/react";
 import { Badge } from "@/client/components/ui/badge";
 import {
   Table,
@@ -9,8 +9,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/client/components/ui/table";
-import { Panel, PanelHead } from "@/client/components/optic";
-import { FINDING_STAGES } from "@/server/features/findings/findingsDomain";
+import { Panel, PanelHead, SectionMessage } from "@/client/components/optic";
+import { FINDING_STAGES } from "@/shared/findings";
 import type { listFindings } from "@/serverFunctions/findings";
 import { STAGE_LABELS, VERDICT_LABELS, formatAge } from "./findingsFormat";
 
@@ -40,16 +40,21 @@ export function FindingsBoard({
 }) {
   if (findings.length === 0) {
     return hasFilters ? (
-      <EmptyState
-        kind="filtered"
-        title="No findings match"
-        description="Clear the prefix or site filter to see every finding."
-      />
+      <Panel>
+        <SectionMessage
+          icon={MagnifyingGlassMinusIcon}
+          title="No findings match"
+        >
+          Clear the prefix or site filter to see every finding.
+        </SectionMessage>
+      </Panel>
     ) : (
-      <EmptyState
-        title="No findings yet"
-        description="Findings are logged through the OpenSEO MCP tools and move through the stages here."
-      />
+      <Panel>
+        <SectionMessage icon={FlagIcon} size="page" title="No findings yet">
+          Findings are logged through the OpenSEO MCP tools and move through the
+          stages here.
+        </SectionMessage>
+      </Panel>
     );
   }
   return (

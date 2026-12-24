@@ -1,3 +1,4 @@
+import { rankSummariesQueryOptions } from "@/client/features/rank-tracking/queries";
 import { useQuery } from "@tanstack/react-query";
 import { sort } from "remeda";
 import {
@@ -10,7 +11,7 @@ import { cn } from "cn";
 import { fmtInt } from "@/client/components/optic";
 import {
   getLatestRankResults,
-  getRankTrackingConfigSummaries,
+  type getRankTrackingConfigSummaries,
 } from "@/serverFunctions/rank-tracking";
 import type { RankTrackingRow } from "@/types/schemas/rank-tracking";
 import {
@@ -31,9 +32,9 @@ type Summary = Awaited<
 type Move = {
   id: string;
   keyword: string;
-  position: number | null;
+  position: number;
   previous: number | null;
-  /** Places gained (positive) or lost (negative); entering or leaving the
+  /** Places gained (positive) or lost (negative); entering the
    *  checked depth counts from just past it. */
   change: number;
 };
@@ -77,8 +78,8 @@ function summarise(
   const moves: Move[] = [];
   for (const { row, result } of results) {
     const { position, previousPosition: previous } = result;
-    if (position == null && previous == null) continue;
-    const change = (previous ?? depth + 1) - (position ?? depth + 1);
+    if (position == null) continue;
+    const change = (previous ?? depth + 1) - position;
     if (change !== 0 && hasPrevious)
       moves.push({
         id: row.trackingKeywordId,
@@ -113,15 +114,6 @@ function summarise(
     up: moves.filter((move) => move.change > 0).length,
     down: moves.filter((move) => move.change < 0).length,
     moves,
-  };
-}
-
-/** The project's trackers. The dashboard waits for it before showing the
- *  overview, since it decides whether this panel takes a grid cell. */
-export function rankSummariesQueryOptions(projectId: string) {
-  return {
-    queryKey: ["rankTrackingConfigSummaries", projectId],
-    queryFn: () => getRankTrackingConfigSummaries({ data: { projectId } }),
   };
 }
 
@@ -220,9 +212,6 @@ export function RankingsPanel({
         </div>
       ) : !summary.checked ? (
         <div className="o-msg o-compact o-dash-fill">
-          <span className="o-ic">
-            <TrendUpIcon aria-hidden />
-          </span>
           <h3>Waiting for the first check</h3>
           <p>
             Positions for {fmtInt(config.keywordCount)} keywords appear here
@@ -265,7 +254,9 @@ export function RankingsPanel({
               Moves show after the next check, compared with this one.
             </p>
           ) : summary.moves.length === 0 ? (
-            <p className="o-dash-quiet">No position changes this week.</p>
+            <p className="o-dash-quiet">
+              No measured position changes this week.
+            </p>
           ) : (
             <ul className="o-dash-list o-dash-moves">
               {summary.moves.slice(0, 5).map((move) => (
@@ -273,19 +264,7 @@ export function RankingsPanel({
                   <span className="o-dash-kw" title={move.keyword}>
                     {move.keyword}
                   </span>
-                  <span
-                    className={cn(
-                      "o-tnum o-dash-n",
-                      move.position == null && "o-nil",
-                    )}
-                    title={
-                      move.position == null
-                        ? `Not in the top ${config.serpDepth}`
-                        : `Position ${move.position}`
-                    }
-                  >
-                    {move.position == null ? "–" : `#${move.position}`}
-                  </span>
+                  <span className="o-tnum o-dash-n">#{move.position}</span>
                   <MoveLabel move={move} />
                 </li>
               ))}
@@ -300,8 +279,6 @@ export function RankingsPanel({
 function MoveLabel({ move }: { move: Move }) {
   if (move.previous == null)
     return <span className="o-delta o-up o-dash-move">New</span>;
-  if (move.position == null)
-    return <span className="o-delta o-down o-dash-move">Lost</span>;
   const Icon = move.change > 0 ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span

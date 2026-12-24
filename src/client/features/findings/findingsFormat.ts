@@ -4,7 +4,7 @@ import {
   findingStageSchema,
   isAllowedTransition,
   type FindingStage,
-} from "@/server/features/findings/findingsDomain";
+} from "@/shared/findings";
 
 export const STAGE_LABELS: Record<FindingStage, string> = {
   finding: "Finding",

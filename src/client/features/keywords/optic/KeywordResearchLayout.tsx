@@ -1,5 +1,7 @@
+import { Tool } from "@/client/navigation/items";
+import { ToolPageHead } from "@/client/navigation/ToolPageHead";
 import { useRef, type ReactNode } from "react";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
+import { ClockCounterClockwiseIcon, InfoIcon } from "@phosphor-icons/react";
 import { formatLocationLabel } from "@/shared/keyword-locations";
 import type { KeywordResearchControllerState } from "@/client/features/keywords/page/types";
 import type { SearchTab } from "@/client/features/search-tabs/types";
@@ -8,7 +10,6 @@ import {
   ConfirmAction,
   fmtInt,
   PageFrame,
-  PageHead,
   usePageShortcuts,
 } from "@/client/components/optic";
 import { SearchTabs } from "@/client/components/optic/SearchTabs";
@@ -68,10 +69,11 @@ export function KeywordResearchLayout({
     <>
       <PageFrame
         head={
-          controller.hasSearched ? (
-            <PageHead
-              title="Keyword Research"
-              tabs={
+          <ToolPageHead
+            tool={Tool.Keywords}
+            description="Find keyword ideas, how often people search for them, and who ranks today."
+            tabs={
+              controller.hasSearched && (
                 <SearchTabs
                   projectId={projectId}
                   tabs={tabs.tabs}
@@ -80,8 +82,10 @@ export function KeywordResearchLayout({
                   onClose={tabs.closeTab}
                   onViewed={tabs.markTabViewed}
                 />
-              }
-              actions={
+              )
+            }
+            actions={
+              controller.hasSearched && (
                 <button
                   type="button"
                   className="o-btn o-btn-quiet o-sm"
@@ -91,14 +95,9 @@ export function KeywordResearchLayout({
                   <ClockCounterClockwiseIcon aria-hidden />
                   Recent searches
                 </button>
-              }
-            />
-          ) : (
-            <PageHead
-              title="Keyword Research"
-              description="Find keyword ideas, how often people search for them, and who ranks today."
-            />
-          )
+              )
+            }
+          />
         }
         band={<SearchBar controller={controller} inputRef={inputRef} />}
         dock={showDock ? <SelectionDock controller={controller} /> : null}
@@ -121,19 +120,23 @@ function Results({
   controller: KeywordResearchControllerState;
   onResearch: (keyword: string) => void;
 }): ReactNode {
-  if (controller.isLoading) {
-    return (
-      <LoadingPanels
-        keyword={controller.searchedKeyword || controller.lastSearchKeyword}
-      />
-    );
-  }
+  if (controller.isLoading) return <LoadingPanels controller={controller} />;
   const error = controller.researchError;
   if (controller.rows.length === 0) {
-    return error ? (
-      <ResearchError controller={controller} message={error} inline={false} />
-    ) : (
-      <NoResults controller={controller} />
+    if (!error) return <NoResults controller={controller} />;
+    // A second source can fail after we already delivered useful matches
+    // and started rankings. Keep both visible without saving partial data.
+    return (
+      <>
+        <ResearchError
+          controller={controller}
+          message={error}
+          inline={!!controller.previewRows}
+        />
+        {controller.previewRows ? (
+          <LoadingPanels controller={controller} />
+        ) : null}
+      </>
     );
   }
   // A failed refetch keeps the loaded results on screen, under the error.
@@ -148,6 +151,12 @@ function Results({
           keyword={controller.overviewKeyword}
           onResearch={onResearch}
         />
+      ) : null}
+      {controller.partialResults ? (
+        <p className="o-notice o-notice-info" role="status">
+          <InfoIcon aria-hidden />
+          Results may be partial since a keyword source timed out.
+        </p>
       ) : null}
       <ResultsPanel controller={controller} onResearch={onResearch} />
     </>

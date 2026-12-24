@@ -13,19 +13,26 @@ import { SUBSCRIBE_ROUTE } from "@/shared/billing";
 import {
   isOutOfCreditsRunError,
   isUnsupportedLocationRunError,
+  QUEUED_CHECK_COPY,
   RANK_CHECK_DELAYED_ERROR,
+  RANK_CHECK_PROVIDER_ERROR,
 } from "@/shared/rank-tracking";
 import type { useRankRunPolling } from "../useRankRunPolling";
-import { ExternalTextLink, Notice, WHAT_CHANGED_URL } from "./cells";
+import { Notice } from "@/client/components/optic";
+import { ExternalTextLink, WHAT_CHANGED_URL } from "./cells";
 
 /**
- * Shown while ops has paused scheduled checks during a provider outage. Free
- * plans never run scheduled checks, so they get the upgrade notice instead.
+ * Why scheduled checks haven't started: paused by ops during a provider
+ * outage, or queued because the scheduler is running behind. Free plans never
+ * run scheduled checks, so they get the upgrade notice instead.
  */
-export function ScheduledChecksPausedNotice({
+export function ScheduledChecksNotice({
   hasScheduledCheck,
+  queued,
 }: {
   hasScheduledCheck: boolean;
+  /** Scheduled checks past their time that haven't started. */
+  queued: number;
 }) {
   const affected = useHostedPlanGate() === "paid" && hasScheduledCheck;
   const { data: paused } = useQuery({
@@ -33,11 +40,27 @@ export function ScheduledChecksPausedNotice({
     queryFn: () => getScheduledRankChecksPaused(),
     enabled: affected,
   });
-  if (!affected || !paused) return null;
-  return (
-    <Notice tone="warn" icon={WarningIcon} title="Scheduled checks are paused">
-      while our rankings data provider recovers from an outage. They catch up on
-      their own once it's back.
+  if (!affected) return null;
+  if (paused) {
+    return (
+      <Notice
+        tone="warn"
+        icon={WarningIcon}
+        title="Scheduled checks are paused"
+      >
+        while our rankings data provider recovers from an outage. They catch up
+        on their own once it's back.
+      </Notice>
+    );
+  }
+  if (queued === 0) return null;
+  return queued === 1 ? (
+    <Notice icon={ClockIcon} title="A scheduled check is queued.">
+      {QUEUED_CHECK_COPY}
+    </Notice>
+  ) : (
+    <Notice icon={ClockIcon} title={`${queued} scheduled checks are queued.`}>
+      They will start on their own when we have capacity.
     </Notice>
   );
 }
@@ -137,6 +160,27 @@ export function RunNotice({
       >
         Our search data provider didn't return Google's results within 6 hours.
         Please try again later.
+      </Notice>
+    );
+  }
+  if (run.errorMessage?.startsWith(RANK_CHECK_PROVIDER_ERROR)) {
+    return run.status === "failed" ? (
+      <Notice
+        tone="warn"
+        icon={WarningIcon}
+        title="We couldn't update your rankings."
+      >
+        Our search data provider couldn't return results. Please try again
+        later.
+      </Notice>
+    ) : (
+      <Notice
+        tone="warn"
+        icon={WarningIcon}
+        title="Some rankings couldn't be updated."
+      >
+        Our search data provider didn't return all results. We show the last
+        known positions where available.
       </Notice>
     );
   }

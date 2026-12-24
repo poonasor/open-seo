@@ -1,3 +1,5 @@
+import { Tool } from "@/client/navigation/items";
+import { ToolPageHead } from "@/client/navigation/ToolPageHead";
 import {
   createFileRoute,
   stripSearchParams,
@@ -11,11 +13,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  PageFrame,
-  PageHead,
-  usePageShortcuts,
-} from "@/client/components/optic";
+import { PageFrame, usePageShortcuts } from "@/client/components/optic";
 import { ImportKeywordsDialog } from "@/client/features/saved-keywords/ImportKeywordsDialog";
 import { SavedKeywordsDock } from "@/client/features/saved-keywords/SavedKeywordsBulkActionBar";
 import { SavedKeywordsBulkTagsModal } from "@/client/features/saved-keywords/SavedKeywordsBulkTagsModal";
@@ -29,6 +27,7 @@ import {
   EMPTY_SAVED_KEYWORDS_FILTERS,
   type SavedKeywordsFilterValues,
 } from "@/client/features/saved-keywords/savedKeywordsFilterTypes";
+import { savedFirstPageOptions } from "@/client/features/saved-keywords/queries";
 import { toSavedKeywordSort } from "@/client/features/saved-keywords/savedKeywordsUtils";
 import { useSavedKeywordsExport } from "@/client/features/saved-keywords/useSavedKeywordsExport";
 import { useTagManage } from "@/client/features/saved-keywords/useTagManage";
@@ -58,6 +57,12 @@ import { queryClient as appQueryClient } from "@/client/tanstack-db/queryClient"
 export const Route = createFileRoute("/_app/p/$projectId/saved")({
   head: () => pageHead("Saved Keywords"),
   validateSearch: savedKeywordsSearchSchema,
+  loaderDeps: ({ search: { page, size, sort, order } }) => ({
+    page: page ?? 1,
+    size,
+    sort,
+    order,
+  }),
   // The project switcher keeps this page; selections and dialogs must not
   // follow.
   remountDeps: ({ params }) => params.projectId,
@@ -71,8 +76,15 @@ export const Route = createFileRoute("/_app/p/$projectId/saved")({
       }),
     ],
   },
-  // CPC shows in the user's currency (see useMoney).
-  loader: () => appQueryClient.ensureQueryData(currencyQueryOptions()),
+  // The first page (or the unfiltered count when filtering) needs no
+  // currency conversion. Fetch it while the user's currency loads.
+  loader: ({ params, deps }) => {
+    if (deps.page === 1)
+      void appQueryClient.prefetchQuery(
+        savedFirstPageOptions(params.projectId, deps),
+      );
+    return appQueryClient.ensureQueryData(currencyQueryOptions());
+  },
   component: SavedKeywordsPage,
 });
 
@@ -167,10 +179,8 @@ function SavedKeywordsPage() {
   const { data } = savedKeywordsQuery;
   // The project's whole list, for "42 of 149". Unfiltered, it is the query
   // above, so this only runs while filters or tags are on.
-  const unfilteredInput = { projectId, page: 1, pageSize, sort, order };
   const totalQuery = useQuery({
-    queryKey: ["savedKeywords", projectId, unfilteredInput],
-    queryFn: () => getSavedKeywords({ data: unfilteredInput }),
+    ...savedFirstPageOptions(projectId, search),
     placeholderData: keepPreviousData,
     enabled: filtered,
   });
@@ -275,8 +285,8 @@ function SavedKeywordsPage() {
     <div className="o-area-saved-keywords o-sk-page">
       <PageFrame
         head={
-          <PageHead
-            title="Saved Keywords"
+          <ToolPageHead
+            tool={Tool.Keywords}
             description="Keywords you saved from research or imported. Tag them into lists, then export the ones you’ll work on."
             actions={
               // Shown while the count loads, so phones don't push the panel

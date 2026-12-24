@@ -1,7 +1,13 @@
-import { and, asc, desc, eq, inArray, isNull, lte, ne } from "drizzle-orm";
-import { chunk } from "remeda";
+import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { chunk, sortBy } from "remeda";
 import { db } from "@/db";
 import { runBatch } from "@/db/runBatch";
+import {
+  getObservations,
+  getObservation,
+  getObservationSummaries,
+} from "./aiVisibilityResultRepository";
+export type { ObservationWithPrompt } from "./aiVisibilityResultRepository";
 import {
   aiTrackers,
   aiPrompts,
@@ -30,6 +36,47 @@ export type {
 } from "./aiVisibilityConfigurationRepository";
 
 const ACTIVE_RUN_STATUSES: RunRow["status"][] = ["queued", "running"];
+
+// Editing prompt text creates a new ID. Match all active IDs in one bind
+// so a large tracker stays within D1's parameter limit.
+async function enableScheduleIfUnchanged(
+  tracker: TrackerRow,
+  promptIds: string[],
+  changes: Pick<
+    TrackerRow,
+    "enabled" | "scheduleInterval" | "nextCheckAt" | "lastSkipReason"
+  >,
+) {
+  const updated = await db
+    .update(aiTrackers)
+    .set(changes)
+    .where(
+      and(
+        eq(aiTrackers.id, tracker.id),
+        eq(aiTrackers.projectId, tracker.projectId),
+        eq(aiTrackers.enabled, tracker.enabled),
+        eq(aiTrackers.locationCode, tracker.locationCode),
+        eq(aiTrackers.languageCode, tracker.languageCode),
+        eq(aiTrackers.chatgpt, tracker.chatgpt),
+        eq(aiTrackers.gemini, tracker.gemini),
+        eq(aiTrackers.claude, tracker.claude),
+        eq(aiTrackers.perplexity, tracker.perplexity),
+        eq(aiTrackers.googleAiOverview, tracker.googleAiOverview),
+        eq(aiTrackers.googleAiMode, tracker.googleAiMode),
+        eq(aiTrackers.scheduleInterval, tracker.scheduleInterval),
+        tracker.nextCheckAt === null
+          ? isNull(aiTrackers.nextCheckAt)
+          : eq(aiTrackers.nextCheckAt, tracker.nextCheckAt),
+        sql`(
+      select coalesce(string_agg(${aiPrompts.id}, ',' order by ${aiPrompts.id}), '')
+      from ${aiPrompts} where ${aiPrompts.trackerId} = ${tracker.id}
+      and not ${aiPrompts.paused} and not ${aiPrompts.archived}
+    ) = ${sortBy(promptIds, (id) => id).join(",")}`,
+      ),
+    )
+    .returning({ id: aiTrackers.id });
+  return updated.length > 0;
+}
 
 /** One atomic batch; the one-active-run index rejects a second active run. */
 async function createRun(
@@ -87,60 +134,6 @@ async function getActiveRun(trackerId: string) {
             inArray(aiRuns.status, ACTIVE_RUN_STATUSES),
           ),
         )
-        .limit(1)
-    )[0] ?? null
-  );
-}
-
-const observationColumns = {
-  id: aiObservations.id,
-  runId: aiObservations.runId,
-  promptId: aiObservations.promptId,
-  engine: aiObservations.engine,
-  branded: aiObservations.branded,
-  status: aiObservations.status,
-  collectedAt: aiObservations.collectedAt,
-  answerMarkdown: aiObservations.answerMarkdown,
-  error: aiObservations.error,
-  prompt: aiPrompts.text,
-  topic: aiPrompts.topic,
-};
-export type ObservationWithPrompt = ObservationRow & {
-  prompt: string;
-  topic: string;
-};
-
-/** Answers with their prompt's exact text and current topic. */
-async function getObservations(
-  runIds: string[],
-  promptId?: string,
-): Promise<ObservationWithPrompt[]> {
-  if (!runIds.length) return [];
-  return db
-    .select(observationColumns)
-    .from(aiObservations)
-    .innerJoin(aiPrompts, eq(aiPrompts.id, aiObservations.promptId))
-    .where(
-      and(
-        inArray(aiObservations.runId, runIds),
-        promptId ? eq(aiObservations.promptId, promptId) : undefined,
-      ),
-    )
-    .orderBy(
-      asc(aiPrompts.topic),
-      asc(aiPrompts.text),
-      asc(aiObservations.engine),
-    );
-}
-
-async function getObservation(id: string) {
-  return (
-    (
-      await db
-        .select(observationColumns)
-        .from(aiObservations)
-        .innerJoin(aiPrompts, eq(aiPrompts.id, aiObservations.promptId))
-        .where(eq(aiObservations.id, id))
         .limit(1)
     )[0] ?? null
   );
@@ -271,6 +264,7 @@ export const AiVisibilityRepository = {
   getTracker,
   getConfiguration,
   saveConfiguration,
+  enableScheduleIfUnchanged,
   updateTracker: (id: string, values: Partial<TrackerRow>) =>
     db.update(aiTrackers).set(values).where(eq(aiTrackers.id, id)),
   claimDueTracker,
@@ -294,6 +288,17 @@ export const AiVisibilityRepository = {
   getRunInternal,
   listRuns,
   getActiveRun,
+  latestLiveRunId: async (projectId: string) => {
+    const [last] = await db
+      .select({ id: aiRuns.id })
+      .from(aiRuns)
+      .where(
+        and(eq(aiRuns.projectId, projectId), ne(aiRuns.trigger, "scheduled")),
+      )
+      .orderBy(desc(aiRuns.createdAt), desc(aiRuns.id))
+      .limit(1);
+    return last?.id;
+  },
   getLatestScheduledRun: async (projectId: string) =>
     (
       await db
@@ -322,6 +327,7 @@ export const AiVisibilityRepository = {
         .returning({ id: aiRuns.id })
     ).length > 0,
   getObservations,
+  getObservationSummaries,
   getObservation,
   listAnsweredPromptIds,
   getObservationStatuses: (runIds: string[]) =>
@@ -347,7 +353,7 @@ export const AiVisibilityRepository = {
           ),
         )
     ).map((row) => row.id),
-  listFailedObservationIds: async (runId: string, error: string) =>
+  listFailedObservationIds: async (runId: string, errors: string[]) =>
     (
       await db
         .select({ id: aiObservations.id })
@@ -356,7 +362,7 @@ export const AiVisibilityRepository = {
           and(
             eq(aiObservations.runId, runId),
             eq(aiObservations.status, "failed"),
-            eq(aiObservations.error, error),
+            inArray(aiObservations.error, errors),
           ),
         )
     ).map((row) => row.id),

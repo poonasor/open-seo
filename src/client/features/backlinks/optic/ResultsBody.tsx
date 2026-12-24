@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
-import {
-  WarningIcon,
-  ArrowClockwiseIcon,
-  MagnifyingGlassMinusIcon,
-} from "@phosphor-icons/react";
+import { WarningIcon, MagnifyingGlassMinusIcon } from "@phosphor-icons/react";
 import { getErrorCode } from "@/client/lib/error-messages";
-import { GetCreditsButton } from "@/client/features/billing/InsufficientCreditsError";
+import { PaidSearchActions } from "@/client/features/billing/PaidSearchActions";
 import { fmtInt, Pager, Seg, Spinner } from "@/client/components/optic";
 import {
   BACKLINKS_PAGE_SIZES,
@@ -13,7 +9,6 @@ import {
   type BacklinksTab,
 } from "@/types/schemas/backlinks";
 import { plural } from "./shared";
-import { GhostRows } from "./States";
 
 export type ResultsStatus = {
   /** No rows for this view yet: the first load of a view. */
@@ -78,24 +73,23 @@ export function ResultsBody({
     );
   }
   if (status.loading) {
-    return <GhostRows tab={tab} label={`Loading ${noun.many}`} />;
+    return (
+      <>
+        <span role="status" className="o-sr">
+          Loading {noun.many}
+        </span>
+        {children}
+      </>
+    );
   }
   const outOfCredits = getErrorCode(status.error) === "INSUFFICIENT_CREDITS";
-  const retry = status.onRetry ? (
-    <button
-      type="button"
-      className="o-btn o-btn-secondary o-sm"
-      disabled={status.retrying}
-      onClick={status.onRetry}
-    >
-      {status.retrying ? (
-        <Spinner size="xs" />
-      ) : (
-        <ArrowClockwiseIcon aria-hidden />
-      )}
-      Try again
-    </button>
-  ) : null;
+  const actions = (
+    <PaidSearchActions
+      outOfCredits={outOfCredits}
+      onRetry={status.onRetry}
+      retrying={status.retrying}
+    />
+  );
 
   if (status.errorMessage && !status.hasRows) {
     return (
@@ -107,7 +101,7 @@ export function ResultsBody({
             : `Couldn't load the ${noun.many}`
         }
         text={status.errorMessage}
-        actions={outOfCredits ? <GetCreditsButton /> : retry}
+        actions={actions}
       />
     );
   }
@@ -169,7 +163,7 @@ export function ResultsBody({
         <div className="o-error-strip bl-strip" role="alert">
           <WarningIcon aria-hidden />
           <span>{status.errorMessage}</span>
-          {outOfCredits ? <GetCreditsButton /> : retry}
+          {actions}
         </div>
       ) : null}
       <div className="bl-grid" data-busy={status.refreshing ? "" : undefined}>
@@ -238,12 +232,9 @@ export function ResultsFooter({
   const { page, pageSize, totalCount, hasMore } = pagination;
   const start = (page - 1) * pageSize + 1;
   const end = start + shown - 1;
-  const pageCount =
-    totalCount != null
-      ? Math.max(1, Math.ceil(totalCount / pageSize))
-      : hasMore
-        ? page + 1
-        : page;
+  const rawPageCount =
+    totalCount != null ? Math.max(1, Math.ceil(totalCount / pageSize)) : null;
+  const pageCount = hasMore ? Math.max(page + 1, rawPageCount ?? 0) : page;
   const showSizes =
     (totalCount ?? (hasMore ? Infinity : shown)) > BACKLINKS_PAGE_SIZES[0];
 

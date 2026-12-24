@@ -19,7 +19,8 @@
     transparent 1.5px 4px
   );
   --rt-star: light-dark(#c48606, #f0b43c);
-  --rt-desktop: #2563eb;
+  /* Lighter on dark, like top 3, to keep 3:1 against the panel. */
+  --rt-desktop: light-dark(#2563eb, #4f8cf2);
   --rt-mobile: #e69f00;
 }
 .o-area-rank-tracking.rt-root {
@@ -114,52 +115,6 @@
   width: 14px;
   height: 14px;
   color: var(--o-ink-3);
-}
-
-/* ═══════════════ Notices ═══════════════ */
-.o-area-rank-tracking .rt-notice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 12px;
-}
-.o-area-rank-tracking .rt-notice-ic {
-  display: grid;
-  place-items: center;
-  flex: none;
-  align-self: flex-start;
-  width: 28px;
-  height: 28px;
-  margin-top: 2px;
-  border-radius: var(--o-r-sm);
-  background: var(--o-info-tint);
-  color: var(--o-info);
-}
-.o-area-rank-tracking .rt-notice[data-tone="warn"] .rt-notice-ic {
-  background: var(--o-warn-tint);
-  color: var(--o-warn);
-}
-.o-area-rank-tracking .rt-notice[data-tone="bad"] .rt-notice-ic {
-  background: var(--o-bad-tint);
-  color: var(--o-bad);
-}
-.o-area-rank-tracking .rt-notice-ic svg {
-  width: 15px;
-  height: 15px;
-}
-.o-area-rank-tracking .rt-notice p {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  color: var(--o-ink-2);
-}
-.o-area-rank-tracking .rt-notice p b {
-  color: var(--o-ink);
-  font-weight: 600;
-}
-.o-area-rank-tracking .rt-notice-act {
-  flex: none;
 }
 
 /* ═══════════════ Tracked domains ═══════════════ */
@@ -715,6 +670,15 @@
 }
 
 /* ═══════════════ Positions and change ═══════════════ */
+.o-area-rank-tracking .rt-inline-change {
+  display: none;
+}
+@container (width < 480px) {
+  .o-area-rank-tracking .rt-inline-change:not(:empty) {
+    display: inline-flex;
+    margin-left: 8px;
+  }
+}
 .o-area-rank-tracking .rt-pos {
   display: inline-flex;
   align-items: center;
@@ -1625,6 +1589,13 @@
   }
 }
 @media (max-width: 767px) {
+  .o-area-rank-tracking .rt-meta {
+    margin-left: -15px;
+    clip-path: inset(-4px -4px -4px 15px);
+  }
+  .o-area-rank-tracking .rt-meta > span::before {
+    margin-left: 4px;
+  }
   /* Keep the location switcher reachable on narrow screens. */
   .o-area-rank-tracking .o-trail {
     flex-wrap: wrap;
@@ -1657,11 +1628,5 @@
   }
   .o-area-rank-tracking .rt-run-next {
     display: none;
-  }
-  .o-area-rank-tracking .rt-notice {
-    flex-wrap: wrap;
-  }
-  .o-area-rank-tracking .rt-notice-act {
-    margin-left: 40px;
   }
 }
