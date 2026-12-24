@@ -1,13 +1,15 @@
 import { env } from "cloudflare:workers";
+import type { QueryPromise } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import type { db } from "./index";
 import { getDatabaseProvider } from "./provider";
 import { d1Db } from "./d1/client";
 import { pgDb } from "./pg/client";
 
-// The executor handed to the `build` callback. Typed as the D1 client so call
-// sites get full Drizzle inference; at runtime it is either `d1Db` or a Postgres
-// transaction handle.
-type BatchExecutor = typeof d1Db;
-type BatchStatement = Parameters<typeof d1Db.batch>[0][number];
+export type BatchExecutor = typeof db;
+
+// D1 needs a Drizzle batch item. Postgres awaits that same lazy query.
+export type BatchStatement = BatchItem<"sqlite"> & QueryPromise<unknown>;
 
 // D1 caps bound parameters at ~100 per statement; keep batches bounded so each
 // runBatch call stays under that limit. (Postgres allows far more, but the same
@@ -24,25 +26,18 @@ export const DB_BATCH_SIZE = 100;
  * Resolves to each statement's result in order, so a caller can inspect a
  * `.returning()` statement (e.g. to detect a guarded update that matched no row).
  *
- * IMPORTANT: build statements from the `tx` handle the callback receives, NOT
- * the module-level `db`. On Postgres, statements built from the outer `db` would
- * execute outside the transaction. Returning the (unawaited) Drizzle query
- * builders is enough; they are thenables on both dialects.
+ * Return unawaited Drizzle queries built with the supplied `tx` handle.
  */
 export async function runBatch(
-  build: (tx: BatchExecutor) => readonly Promise<unknown>[],
+  build: (tx: BatchExecutor) => readonly BatchStatement[],
 ): Promise<unknown[]> {
   if (getDatabaseProvider() === "postgres") {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- pg tx exposes the same query builder surface as d1Db
-    const pg = pgDb as unknown as {
-      transaction: (
-        fn: (tx: BatchExecutor) => Promise<unknown>,
-      ) => Promise<unknown>;
-    };
     const results: unknown[] = [];
-    await pg.transaction(async (tx) => {
+    await pgDb.transaction(async (tx) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same shared builder surface as @/db
+      const statements = build(tx as unknown as BatchExecutor);
       // Sequential to mirror D1's ordered batch contract.
-      for (const statement of build(tx)) results.push(await statement);
+      for (const statement of statements) results.push(await statement);
     });
     return results;
   }
@@ -61,7 +56,7 @@ export async function runBatch(
  */
 export async function executeInBatches<T>(
   items: T[],
-  buildStatement: (tx: BatchExecutor, item: T) => Promise<unknown>,
+  buildStatement: (tx: BatchExecutor, item: T) => BatchStatement,
 ): Promise<void> {
   for (let i = 0; i < items.length; i += DB_BATCH_SIZE) {
     const chunk = items.slice(i, i + DB_BATCH_SIZE);
@@ -74,7 +69,7 @@ export async function executeInBatches<T>(
  * The standalone Docker edition's legacy import writes prepared D1 SQL rather
  * than Drizzle statements (its raw SQL builder cannot be batched with bound
  * values in 0.45.2). It lives here because every batch goes through this
- * module, which schema-parity.test.ts enforces.
+ * module, which openseo/no-direct-batch enforces.
  */
 export async function runD1ImportBatch(statements: D1PreparedStatement[]) {
   if (getDatabaseProvider() !== "d1") {

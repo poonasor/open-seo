@@ -11,16 +11,13 @@ import {
   billResearchSpend,
   type ResearchSpend,
 } from "@/server/billing/researchSpend";
-import { requireOpenRouterCostUsd } from "@/server/lib/chatAgent";
-import { fetchLiveSerp } from "@/server/lib/dataforseo/serp";
-import { DataforseoChargedTaskError } from "@/server/lib/dataforseo/envelope";
+import { researchSerp } from "@/server/lib/organic-serps";
 import { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
 import { AppError } from "@/server/lib/errors";
 import {
-  buildChatAgentModel,
-  requireOpenRouterAccess,
+  getResearchModel,
+  requireOpenRouterCostUsd,
 } from "@/server/lib/openrouter";
-import { getOptionalEnvValue } from "@/server/lib/runtime-env";
 import { readSite } from "@/server/lib/scrape";
 import {
   CONTEXT_USD_PER_CREDIT,
@@ -44,11 +41,9 @@ import { ownBrandName } from "@/shared/ai-visibility";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
 import { AiVisibilityRepository } from "@/server/features/ai-visibility/repositories/AiVisibilityRepository";
 
-const SEARCH_RETRIES = 3;
 const OUTPUT_RETRIES = 2;
 
-// DataForSEO's own search backend failing (e.g. 40101), not a problem with our
-// request or account.
+// Research can finish without competitors during a search outage.
 function isSearchOutage(error: unknown): error is AppError {
   return error instanceof AppError && error.code === "UPSTREAM_UNAVAILABLE";
 }
@@ -88,7 +83,6 @@ type ResearchedProject = {
 };
 
 /** Internal research for callers that have already checked admission credits. */
-// oxlint-disable-next-line max-lines-per-function -- the tools share per-attempt research state
 export async function researchWebsite(
   website: string,
   project: ResearchedProject,
@@ -201,12 +195,8 @@ export async function researchWebsite(
       searchOutage = false;
       sources.clear();
       return generateText({
-        model: buildChatAgentModel(
-          await requireOpenRouterAccess(),
-          await getOptionalEnvValue("OPENROUTER_MODEL"),
-          // Topics take judgment about what this business actually sells.
-          "high",
-        ),
+        // Topics take judgment about what this business actually sells.
+        model: await getResearchModel("high"),
         output: Output.object({
           schema: outputSchema,
         }),
@@ -265,47 +255,21 @@ export async function researchWebsite(
                   searched = true;
                   const results = await Promise.allSettled(
                     queries.map(async (keyword) => {
-                      // Searches belong to the already-admitted research task; collect
-                      // actual cost instead of reserving credits and interrupting it.
-                      let response;
-                      for (let attempt = 0; ; attempt++) {
-                        try {
-                          response = await fetchLiveSerp({
-                            keyword,
-                            ...market,
-                            depth: 10,
-                          });
-                          break;
-                        } catch (error) {
-                          if (error instanceof DataforseoChargedTaskError)
+                      const items = await researchSerp(
+                        { keyword, ...market, depth: 10 },
+                        (provider, costUsd) => {
+                          if (costUsd > 0)
                             spend.push({
-                              provider: "dataforseo",
+                              provider,
                               creditFeature: "keyword_research",
                               operation: "project_website_research",
-                              costUsd: error.billing.costUsd,
+                              costUsd,
                             });
-                          // DataForSEO's search engine errors (40101) usually clear
-                          // within seconds. Timeouts already used their whole budget.
-                          if (
-                            attempt === SEARCH_RETRIES ||
-                            !isSearchOutage(error) ||
-                            error.name === "DataForSEOTimeoutError"
-                          )
-                            throw error;
-                        }
-                        await new Promise((resolve) =>
-                          setTimeout(resolve, 1000 * 2 ** attempt),
-                        );
-                      }
-                      spend.push({
-                        provider: "dataforseo",
-                        creditFeature: "keyword_research",
-                        operation: "project_website_research",
-                        costUsd: response.billing.costUsd,
-                      });
+                        },
+                      );
                       return {
                         keyword,
-                        items: response.data
+                        items: items
                           .filter((item) => item.type === "organic")
                           .map((item) => ({
                             title: item.title,

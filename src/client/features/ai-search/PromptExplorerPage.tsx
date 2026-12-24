@@ -1,17 +1,23 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { Tool } from "@/client/navigation/items";
+import { ToolPageHead } from "@/client/navigation/ToolPageHead";
+import { paidSearchOptions } from "@/client/lib/paidSearchOptions";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
-import { identity, sortBy } from "remeda";
 import {
   ColumnsIcon,
   ClockCounterClockwiseIcon,
   SealCheckIcon,
   SparkleIcon,
 } from "@phosphor-icons/react";
-import {
-  PageFrame,
-  PageHead,
-  usePageShortcuts,
-} from "@/client/components/optic";
+import { PageFrame, usePageShortcuts } from "@/client/components/optic";
 import { SearchTabs } from "@/client/components/optic/SearchTabs";
 import { useHostedPlanGate } from "@/client/features/billing/HostedPlanGate";
 import { aiTrackerQueryOptions } from "@/client/features/ai-visibility/shared";
@@ -22,17 +28,19 @@ import {
   promptExplorerQueryFn,
   type PromptExplorerSearch,
 } from "@/client/features/ai-search/promptExplorerQuery";
+import type { PromptExplorerResult } from "@/types/schemas/ai-search";
 import type {
   PromptSearchTabInput,
   SearchTabInput,
 } from "@/client/features/search-tabs/types";
 import { useSearchTabNavigation } from "@/client/features/search-tabs/useSearchTabNavigation";
 import { usePromptExplorerSearchHistory } from "@/client/hooks/usePromptExplorerSearchHistory";
+import { useSearchPreview } from "@/client/hooks/useSearchPreview";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { isDefaultProjectName, ownBrandName } from "@/shared/ai-visibility";
 import { projectWebSearchCountry } from "@/shared/prompt-search-countries";
 import {
-  BRAND_LOOKUP_MAX_INPUT_LENGTH,
+  PROMPT_EXPLORER_MAX_BRAND_LENGTH,
   PROMPT_EXPLORER_MAX_PROMPT_LENGTH,
 } from "@/types/schemas/ai-search";
 import { PlanGate } from "@/client/features/billing/PlanGate";
@@ -41,7 +49,6 @@ import { PromptExplorerResults } from "./components/PromptExplorerResults";
 import { PromptSearchBar } from "./components/PromptSearchBar";
 import { PromptStartPanels } from "./components/PromptStartPanels";
 import { SearchError } from "./components/SearchError";
-import { useSearchLifecycle } from "./useSearchLifecycle";
 
 type Props = {
   projectId: string;
@@ -52,6 +59,9 @@ type Props = {
   /** Clears the active search, back to recent searches. */
   onClear: () => void;
 };
+
+export const EXPLORER_DESCRIPTION =
+  "Ask a prompt the way your customers would, and see what each AI model answers and cites.";
 
 const GATE_FEATURES = [
   {
@@ -79,11 +89,6 @@ function promptTabLabel(input: SearchTabInput) {
     : input.prompt;
 }
 
-/**
- * Prompt Explorer in the Optic finish, a sibling of Keyword Research: the
- * title and open searches on one row, the search bar sticking under them, and
- * the answers below.
- */
 export function PromptExplorerPage(props: Props) {
   return (
     <PlanGate
@@ -166,50 +171,48 @@ function PromptExplorer({
     ),
   });
 
+  const queryKey = buildPromptExplorerQueryKey(projectId, urlState);
+  const [partial, setPartial] =
+    useSearchPreview<PromptExplorerResult>(queryKey);
   const exploreQuery = useQuery({
-    queryKey: buildPromptExplorerQueryKey(projectId, urlState),
-    queryFn: () => promptExplorerQueryFn(projectId, urlState),
+    queryKey,
+    queryFn: () => {
+      setPartial(null);
+      return promptExplorerQueryFn(projectId, urlState, setPartial);
+    },
     // Client-side gate is a UX optimization only; the paywall is enforced
     // in the shared service before any DataForSEO spend,
     // so a stale free-plan window here just yields a rejected request, not cost.
-    enabled: hasActivePrompt && planStatus === "paid",
+    ...paidSearchOptions(hasActivePrompt && planStatus === "paid"),
     staleTime: PROMPT_EXPLORER_STALE_TIME_MS,
     gcTime: PROMPT_EXPLORER_STALE_TIME_MS,
-    retry: false,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
   });
 
-  // The project is part of both keys, so switching projects resets the form
-  // and records the search in the new project's history.
-  const historyKey = [
-    projectId,
-    trimmedPrompt,
-    urlState.highlightBrand.trim(),
-    sortBy(urlState.models, identity()).join(","),
-    urlState.webSearch,
-    urlState.webSearchCountryCode,
-  ].join("|");
-
-  useSearchLifecycle({
-    // Covers browser back/forward and history links. The route builds a
-    // fresh `urlState` object per URL, so compare by value.
-    urlKey: `${projectId}:${JSON.stringify(urlState)}`,
-    onUrlChange: () => {
-      setForm(urlState);
-      setValidationError(null);
-    },
-    historyKey,
-    succeeded: hasActivePrompt && exploreQuery.isSuccess,
-    onSuccess: () =>
-      addSearch({
-        prompt: trimmedPrompt,
-        highlightBrand: urlState.highlightBrand.trim(),
-        models: urlState.models,
-        webSearch: urlState.webSearch,
-        webSearchCountryCode: urlState.webSearchCountryCode,
-      }),
+  // Back, forward and history links replace the draft. A refresh of the
+  // project data can recreate urlState without changing its values.
+  const urlKey = JSON.stringify(urlState);
+  const resetForm = useEffectEvent(() => {
+    setForm(urlState);
+    setValidationError(null);
   });
+  useEffect(() => {
+    resetForm();
+  }, [urlKey]);
+
+  // The first usable answer is enough to revisit this prompt from history.
+  const historyKey = JSON.stringify(queryKey);
+  const lastRecorded = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !urlInput ||
+      (!partial && !exploreQuery.isSuccess) ||
+      lastRecorded.current === historyKey
+    )
+      return;
+    lastRecorded.current = historyKey;
+    const { type: _type, ...search } = urlInput;
+    addSearch(search);
+  }, [urlInput, partial, exploreQuery.isSuccess, historyKey, addSearch]);
 
   usePageShortcuts({
     "/": () => {
@@ -236,9 +239,9 @@ function PromptExplorer({
       return;
     }
     if (trimmed.length > PROMPT_EXPLORER_MAX_PROMPT_LENGTH) return;
-    if (form.highlightBrand.trim().length > BRAND_LOOKUP_MAX_INPUT_LENGTH) {
+    if (form.highlightBrand.trim().length > PROMPT_EXPLORER_MAX_BRAND_LENGTH) {
       setValidationError(
-        `Keep the brand under ${BRAND_LOOKUP_MAX_INPUT_LENGTH} characters.`,
+        `Keep the brand under ${PROMPT_EXPLORER_MAX_BRAND_LENGTH} characters.`,
       );
       return;
     }
@@ -261,16 +264,17 @@ function PromptExplorer({
           "We couldn't get answers for this prompt.",
         )
       : null;
-  const result = hasActivePrompt ? exploreQuery.data : undefined;
+  const result = hasActivePrompt ? (exploreQuery.data ?? partial) : undefined;
   const retry = () => void exploreQuery.refetch();
 
   return (
     <PageFrame
       head={
-        hasActivePrompt ? (
-          <PageHead
-            title="Prompt Explorer"
-            tabs={
+        <ToolPageHead
+          tool={Tool.AiVisibility}
+          description={EXPLORER_DESCRIPTION}
+          tabs={
+            hasActivePrompt && (
               <SearchTabs
                 projectId={projectId}
                 tabs={searchTabs.tabs}
@@ -279,8 +283,10 @@ function PromptExplorer({
                 onClose={searchTabs.closeTab}
                 onViewed={searchTabs.markTabViewed}
               />
-            }
-            actions={
+            )
+          }
+          actions={
+            hasActivePrompt && (
               <button
                 type="button"
                 className="o-btn o-btn-quiet o-sm"
@@ -292,14 +298,9 @@ function PromptExplorer({
                 <ClockCounterClockwiseIcon aria-hidden />
                 Recent searches
               </button>
-            }
-          />
-        ) : (
-          <PageHead
-            title="Prompt Explorer"
-            description="Ask a prompt the way your customers would, and see what each AI model answers and cites."
-          />
-        )
+            )
+          }
+        />
       }
       band={
         <PromptSearchBar
@@ -326,15 +327,18 @@ function PromptExplorer({
           }}
           ownBrand={ownBrand}
         />
-      ) : exploreQuery.isPending ? (
-        <PromptExplorerLoadingState models={urlState.models} />
+      ) : exploreQuery.isPending && !result ? (
+        <PromptExplorerLoadingState
+          brand={urlState.highlightBrand.trim()}
+          models={urlState.models}
+        />
       ) : result ? (
         <>
           {errorMessage ? (
             <SearchError
               title="The models couldn't be asked"
               error={exploreQuery.error}
-              message={`${errorMessage} Showing the earlier answers.`}
+              message={`${errorMessage} Showing the answers that arrived.`}
               onRetry={retry}
               retrying={exploreQuery.isFetching}
               inline
@@ -343,6 +347,7 @@ function PromptExplorer({
           <PromptExplorerResults
             key={`${result.fetchedAt}:${historyKey}`}
             result={result}
+            requested={exploreQuery.isPending ? urlState.models : undefined}
             projectId={projectId}
             onRetry={retry}
             retrying={exploreQuery.isFetching}

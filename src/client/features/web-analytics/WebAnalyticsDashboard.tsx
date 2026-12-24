@@ -1,16 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Area, AreaChart, XAxis, YAxis } from "recharts";
 import { UsersIcon } from "@phosphor-icons/react";
 import { Panel, PanelHead, Spinner } from "@/client/components/optic";
 import { percentChange } from "@/client/components/MetricsTable";
 import { QueryState } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/client/components/ui/chart";
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { formatCount } from "@/client/features/search-performance/SearchPerformanceColumns";
 import {
@@ -27,11 +20,6 @@ const PERIOD_LABELS: Record<WebAnalyticsPeriod, string> = {
   "30d": "30 days",
   "90d": "90 days",
 };
-
-const chartConfig = {
-  visitors: { label: "Visitors", color: "var(--color-primary)" },
-  pageviews: { label: "Pageviews", color: "var(--color-muted-foreground)" },
-} satisfies ChartConfig;
 
 function formatDuration(ms: number): string {
   const seconds = Math.round(ms / 1000);
@@ -58,6 +46,83 @@ function formatDelta(current: number, previous: number): string {
   const change = percentChange(current, previous);
   if (change === null) return "—";
   return `${change > 0 ? "+" : ""}${change}% vs previous`;
+}
+
+function TrafficChart({
+  series,
+  granularity,
+}: {
+  series: Array<{ bucket: string; visitors: number; pageviews: number }>;
+  granularity: "hour" | "day";
+}) {
+  const width = 640;
+  const height = 220;
+  const pad = { top: 12, right: 12, bottom: 28, left: 36 };
+  const innerW = width - pad.left - pad.right;
+  const innerH = height - pad.top - pad.bottom;
+  const max = Math.max(
+    1,
+    ...series.map((point) => Math.max(point.visitors, point.pageviews)),
+  );
+  const x = (index: number) =>
+    pad.left +
+    (series.length <= 1 ? innerW / 2 : (index / (series.length - 1)) * innerW);
+  const y = (value: number) => pad.top + innerH - (value / max) * innerH;
+  const line = (key: "visitors" | "pageviews") =>
+    series
+      .map(
+        (point, index) =>
+          `${index === 0 ? "M" : "L"}${x(index)} ${y(point[key])}`,
+      )
+      .join(" ");
+  const first = series[0];
+  const last = series.at(-1);
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="h-64 w-full"
+      role="img"
+      aria-label={`Visitors and pageviews${first && last ? `, ${formatBucket(first.bucket, granularity)} to ${formatBucket(last.bucket, granularity)}` : ""}`}
+    >
+      <path
+        d={`${line("pageviews")} L${x(series.length - 1)} ${pad.top + innerH} L${x(0)} ${pad.top + innerH} Z`}
+        fill="var(--color-muted-foreground)"
+        fillOpacity={0.12}
+      />
+      <path
+        d={line("pageviews")}
+        fill="none"
+        stroke="var(--color-muted-foreground)"
+        strokeWidth={2}
+      />
+      <path
+        d={line("visitors")}
+        fill="none"
+        stroke="var(--color-primary)"
+        strokeWidth={2}
+      />
+      {first ? (
+        <text
+          x={pad.left}
+          y={height - 8}
+          className="fill-muted-foreground text-[11px]"
+        >
+          {formatBucket(first.bucket, granularity)}
+        </text>
+      ) : null}
+      {last && last !== first ? (
+        <text
+          x={width - pad.right}
+          y={height - 8}
+          textAnchor="end"
+          className="fill-muted-foreground text-[11px]"
+        >
+          {formatBucket(last.bucket, granularity)}
+        </text>
+      ) : null}
+    </svg>
+  );
 }
 
 function KpiCard({
@@ -183,41 +248,11 @@ export function WebAnalyticsDashboard({
 
             <Panel className="space-y-3">
               <PanelHead title="Visitors and pageviews" />
-              <ChartContainer config={chartConfig} className="h-64 w-full">
-                <AreaChart data={series}>
-                  <XAxis
-                    dataKey="bucket"
-                    tickFormatter={(bucket: string) =>
-                      formatBucket(bucket, granularity)
-                    }
-                    minTickGap={30}
-                  />
-                  <YAxis width={32} />
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        labelFormatter={(bucket) =>
-                          formatBucket(String(bucket), granularity)
-                        }
-                      />
-                    }
-                  />
-                  <Area
-                    dataKey="pageviews"
-                    type="monotone"
-                    fillOpacity={0.15}
-                    stroke="var(--color-pageviews)"
-                    fill="var(--color-pageviews)"
-                  />
-                  <Area
-                    dataKey="visitors"
-                    type="monotone"
-                    fillOpacity={0.15}
-                    stroke="var(--color-visitors)"
-                    fill="var(--color-visitors)"
-                  />
-                </AreaChart>
-              </ChartContainer>
+              {series.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No data yet</p>
+              ) : (
+                <TrafficChart series={series} granularity={granularity} />
+              )}
             </Panel>
 
             <div className="grid gap-4 lg:grid-cols-2">

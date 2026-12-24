@@ -1,4 +1,8 @@
-import { queryOptions, type QueryKey } from "@tanstack/react-query";
+import {
+  queryOptions,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import {
   ChartLineIcon,
   MagnifyingGlassIcon,
@@ -180,9 +184,15 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
     dependentKeys: (projectId) => [
       ["gscGrantStatus"],
       ["searchPerformance", projectId],
+      ["searchPerformanceOpportunities", projectId],
       ["searchPerformanceTable", projectId],
+      ["searchPerformanceChanges", projectId],
+      ["searchPerformanceDetail", projectId],
       ["dashboardActivation", projectId],
       ["dashboardGscReport", projectId],
+      ["dashboardEmergingQueries", projectId],
+      ["dashboardGscKeywords", projectId],
+      ["dashboardGscOpportunities", projectId],
       ["seoWrapped", projectId],
     ],
   },
@@ -218,9 +228,11 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
       };
     },
     disconnect: (projectId) => disconnectGa4({ data: { projectId } }),
+    // Connecting GA4 makes it the project's active analytics provider.
     dependentKeys: (projectId) => [
+      ["analyticsSources", projectId],
       ["dashboardActivation", projectId],
-      ["dashboardGa4Report", projectId],
+      ["dashboardAnalyticsReport", projectId],
     ],
   },
 };
@@ -233,3 +245,17 @@ export const googleConnectionOptions = (
     queryKey: [`${provider}Connection`, projectId],
     queryFn: () => googleProviders[provider].getConnection(projectId),
   });
+
+export function refreshGoogleConnection(
+  client: QueryClient,
+  provider: GoogleProvider,
+  projectId: string,
+) {
+  const config = googleProviders[provider];
+  client.removeQueries({ queryKey: [config.accountsKey, projectId] });
+  for (const queryKey of [
+    googleConnectionOptions(provider, projectId).queryKey,
+    ...config.dependentKeys(projectId),
+  ])
+    void client.invalidateQueries({ queryKey });
+}

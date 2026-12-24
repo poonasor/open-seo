@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   computeNextCheckAt,
   estimateRankCheckCredits,
+  isScheduledCheckQueued,
   keywordLimitMessage,
   keywordsPerConfigForPlan,
 } from "./rank-tracking";
@@ -28,18 +29,18 @@ describe("rank tracking cost estimates", () => {
       keywordCount: 104,
       devices: "desktop" as const,
       depth: 10,
-      costUsd: 0.31948,
-      costCredits: 322,
+      costUsd: 0.327,
+      costCredits: 327,
     },
     {
       keywordCount: 1000,
       devices: "both" as const,
       depth: 40,
-      costUsd: 13.056,
-      costCredits: 13_080,
+      costUsd: 13.129,
+      costCredits: 13_129,
     },
   ])(
-    "matches per-call billing for two queued reads of $keywordCount keywords",
+    "covers split retries and URL conversion for $keywordCount keywords",
     ({ keywordCount, devices, depth, costUsd, costCredits }) => {
       expect(
         estimateRankCheckCredits(
@@ -170,5 +171,36 @@ describe("rank tracking schedules", () => {
     expect(computeNextCheckAt("monthly", kolkata)).toBe(
       "2026-03-30T19:30:00.000Z",
     );
+  });
+});
+
+describe("queued scheduled checks", () => {
+  const now = Date.parse("2026-12-14T09:00:00.000Z");
+  const due = {
+    isActive: true,
+    scheduleInterval: "weekly",
+    nextCheckAt: "2026-12-14T08:30:00.000Z",
+    lastSkipReason: null,
+  } as const;
+
+  it("is queued once a check is 15 minutes past its time and hasn't started", () => {
+    expect(isScheduledCheckQueued(due, false, now)).toBe(true);
+    // Between two scheduler ticks a due check hasn't been picked up yet.
+    expect(
+      isScheduledCheckQueued(
+        { ...due, nextCheckAt: "2026-12-14T08:50:00.000Z" },
+        false,
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["is running", due, true],
+    ["was skipped", { ...due, lastSkipReason: "plan_required" }, false],
+    ["is manual", { ...due, scheduleInterval: "manual" }, false],
+    ["is archived", { ...due, isActive: false }, false],
+  ] as const)("isn't queued when the tracker %s", (_case, tracker, running) => {
+    expect(isScheduledCheckQueued(tracker, running, now)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Panel, PanelHead } from "@/client/components/optic";
-import { EmptyState } from "@/client/components/EmptyState";
+import { TrayIcon } from "@phosphor-icons/react";
+import { Panel, PanelHead, SectionMessage } from "@/client/components/optic";
 import { QueryState } from "@/client/components/QueryState";
 import {
   Table,
@@ -46,7 +46,7 @@ export function WebAnalyticsBreakdown({
       >
         {(rows) =>
           rows.length === 0 ? (
-            <EmptyState title="No data yet" />
+            <SectionMessage icon={TrayIcon} compact title="No data yet" />
           ) : (
             <Table>
               <TableHeader>

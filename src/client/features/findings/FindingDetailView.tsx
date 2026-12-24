@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/client/components/ui/select";
-import type { FindingStage } from "@/server/features/findings/findingsDomain";
+import type { FindingStage } from "@/shared/findings";
 import type { getFinding } from "@/serverFunctions/findings";
 import { VerdictBadge } from "./FindingsBoard";
 import {

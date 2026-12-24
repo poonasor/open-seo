@@ -4,23 +4,13 @@
 // client.ts.
 
 export { createDataforseoClient } from "@/server/lib/dataforseo/client";
-export {
-  AI_TRACKING_HOLD_TTL_MS,
-  type AiTrackingHold,
-} from "@/server/lib/dataforseo/ai-tracking-billing";
 
 export {
   fetchKeywordMetricsForList,
   type KeywordMetricRow,
 } from "@/server/lib/dataforseo/keyword-metrics";
 
-export {
-  buildLlmTarget,
-  CHATGPT_LANGUAGE_CODE,
-  CHATGPT_LOCATION_CODE,
-  MAX_TASKS_PER_POST,
-  type LlmPlatform,
-} from "@/server/lib/dataforseo/shared";
+export { MAX_TASKS_PER_POST } from "@/server/lib/dataforseo/shared";
 
 export { SERP_ANALYSIS_DEPTH } from "@/server/lib/dataforseo/serp";
 
@@ -36,7 +26,7 @@ export {
   fetchRankCheckTaskResult,
   fetchSerpTaskResult,
 } from "@/server/lib/dataforseo/serp";
-export { MAX_GOTO_URLS_PER_REQUEST } from "@/server/lib/dataforseo/appendix";
+export { MAX_GOTO_URLS_PER_REQUEST } from "@/shared/rank-tracking";
 export {
   fetchAiTrackingTaskResult,
   type AiTrackingAnswer,

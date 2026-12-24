@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dataforseoPricing } from "@/server/lib/dataforseo/pricing";
 import { creditsForProviderUsd } from "@/shared/billing";
+import { estimateLocalScheduledCheckCost } from "@/shared/local-seo";
 import { estimateRankCheckCredits } from "@/shared/rank-tracking";
 
 const location = { locationCode: 2840, languageCode: "en" };
@@ -85,6 +86,21 @@ describe("dataforseoPricing", () => {
       }),
       rawUsd: 0.012,
       credits: 16,
+    },
+    {
+      name: "Google Maps scheduled task_post (45 standard-queue points)",
+      estimateUsd: dataforseoPricing.serp.localRankCheckTaskPost({
+        tasks: Array.from({ length: 45 }, (_, i) => ({
+          tag: String(i),
+          keyword: "plumber",
+          locationCoordinate: "45.52,-122.68,14z",
+        })),
+        languageCode: "en",
+        device: "mobile",
+        depth: 20,
+      }),
+      rawUsd: 0.027,
+      credits: estimateLocalScheduledCheckCost(45).costCredits,
     },
     {
       name: "Lighthouse run",
@@ -227,9 +243,14 @@ describe("dataforseoPricing", () => {
       ...location,
       depth: 20,
     });
-    // The estimate is the worst case: two reads.
-    expect(2 * creditsForProviderUsd(estimateUsd)).toBe(
-      estimateRankCheckCredits(keywords, "desktop", 20).costCredits,
+    // Two reads, one extra credit if retries split, then one URL conversion.
+    const converterUsd = dataforseoPricing.serp.gotoUrls({
+      gotoUrls: ["https://google.com/goto?url=1"],
+    });
+    expect(estimateRankCheckCredits(keywords, "desktop", 20).costCredits).toBe(
+      2 * creditsForProviderUsd(estimateUsd) +
+        1 +
+        creditsForProviderUsd(converterUsd),
     );
   });
 });

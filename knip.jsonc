@@ -24,8 +24,6 @@
     "src/db/pg/schema.ts",
     // Standalone CLI/dev scripts, invoked via package.json scripts
     "scripts/**",
-    // shadcn components are copied in whole; pages use only some exports
-    "src/client/components/ui/**",
   ],
   // tests/badseo/ is the standalone broken-SEO fixture worker (own deps/config),
   // like web/ it isn't part of the app's module graph.
@@ -56,6 +54,9 @@
     // export via wrangler (scripts/celld).
     "@better-auth/utils",
     "miniflare",
+    // Oxlint finds this package's `tsrs-lint` and runs its type-aware rules
+    // and type check through it (`pnpm lint`).
+    "tsrs",
     // Its SVG files are loaded through import.meta.glob (CountryFlag.tsx)
     "country-flag-icons",
     // Tailwindcss used via @tailwindcss/vite plugin

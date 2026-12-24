@@ -4,7 +4,7 @@
     "workflow lookups": "Workflow.get() throws for an unknown id and terminate() throws once an instance is terminal; these sites treat every error as 'nothing to do'. Decide how to tell not-found from a real failure (one helper beside startWorkflow), then log the rest.",
     "promise locks": "lighthouse.ts and request-slots.ts keep a promise chain alive after a rejection the caller already handles. Intentional; approve with a guardrail-allow or keep here.",
     "paid provider fallbacks": "scrape.ts and rendered-page.ts drop direct-fetch and Context errors on purpose (provider bodies can hold page data or credentials). Decide whether a marker-only log line (no body) is wanted.",
-    "casts": "samChatTools.ts rebuilds a tool's generic arg shape; standalone/import.ts narrows SAM_CHAT to the standalone subclass. Both need a type change outside this PR.",
+    "casts": "No remaining baseline casts after Sam and the standalone import were retired.",
     "max-lines": "Three MCP tool modules and one DataForSEO test file disable max-lines with no reason. Split them or write the reason.",
     "shell": "upstream-sync.yml and the conformance cleanup trap use `|| true`; one of them is the unchecked `gh pr edit` Mira flagged in PR #25. Decide each with the upstream-sync owner."
   },
@@ -23,8 +23,6 @@
     "src/server/lib/dataforseo/request-slots.ts": { "swallowed-error": 1 },
     "src/server/lib/scrape.ts": { "swallowed-error": 1 },
     "src/server/lib/audit/rendered-page.ts": { "swallowed-error": 1 },
-    "src/server/features/sam/samChatTools.ts": { "unsafe-cast": 1 },
-    "src/server/standalone/import.ts": { "unsafe-cast": 1 },
     "src/server/lib/dataforseo/client.test.ts": { "lint-disable": 1 },
     "src/server/mcp/tools/dataforseo-research-tools.ts": { "lint-disable": 1 },
     "src/server/mcp/tools/local-seo-tools.ts": { "lint-disable": 1 },

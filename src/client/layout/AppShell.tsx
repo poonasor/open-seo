@@ -24,6 +24,8 @@ import {
   useSidebar,
 } from "@/client/components/ui/sidebar";
 
+import { NotificationBell } from "@/client/features/notifications/NotificationBell";
+
 export function AuthenticatedAppLayout({
   children,
   projectId,
@@ -55,7 +57,9 @@ export function AuthenticatedAppLayout({
     ...projectsQueryOptions(),
     enabled: ready && !projectId,
   });
-  const rememberedProjectId = getLastProjectId();
+  const rememberedProjectId =
+    (location.pathname === "/agent" && location.search.project) ||
+    getLastProjectId();
   const fallbackProjects = projectsQuery.data ?? [];
   const fallbackProjectId =
     fallbackProjects.find((project) => project.id === rememberedProjectId)
@@ -131,11 +135,11 @@ export function AuthenticatedAppLayout({
         projectPending={sidebarProjectPending}
         ready={ready}
       />
-      {/* The Optic glass finish covers the whole app: the light field, the
-          tokens on <html>, and refraction for glass elements. */}
+      {/* The Optic glass finish covers the whole app: the ground and the
+          tokens on <html>. */}
       <OpticFinish />
       <SidebarInset className="o-canvas min-h-0 overflow-hidden">
-        <MobileTopBar />
+        <MobileTopBar ready={ready} />
         <SeoApiStatusBanners
           shouldShowSeoApiWarning={shouldShowSeoApiWarning}
           seoApiKeyStatusError={seoApiKeyStatusError}
@@ -180,8 +184,8 @@ export function AuthenticatedAppLayout({
   );
 }
 
-function MobileTopBar() {
-  const { toggleSidebar } = useSidebar();
+function MobileTopBar({ ready }: { ready: boolean }) {
+  const { toggleSidebar, isMobile } = useSidebar();
   return (
     // The installed iOS app draws under the status bar (viewport-fit=cover with
     // a translucent status bar), so the bar pads itself below it.
@@ -197,6 +201,11 @@ function MobileTopBar() {
       <Link to="/" className="ml-1 font-semibold text-foreground">
         OpenSEO
       </Link>
+      {ready && isMobile && (
+        <div className="ml-auto">
+          <NotificationBell mobile />
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type { GscPerformanceInput } from "@/server/features/gsc/searchAnalytics"
 import {
   exportSearchPerformanceTable,
   getSearchPerformanceDetail,
+  getSearchPerformanceOpportunities,
   getSearchPerformanceReport,
   getSearchPerformanceTable,
 } from "./searchPerformance";
@@ -59,19 +60,84 @@ const filters = [
 describe("Search Performance combined filters", () => {
   beforeEach(() => getPerformance.mockResolvedValue({ rows: [] }));
 
-  it("applies the same filters to both totals periods and striking distance, keeping country options available", async () => {
+  it("keeps both weeks of a notification fixed across month boundaries", async () => {
+    await getSearchPerformanceReport({
+      data: { ...data, dateRange: "last_7_days", through: "2026-03-03" },
+    });
+    expect(
+      getPerformance.mock.calls.map(([{ startDate, endDate }]) => [
+        startDate,
+        endDate,
+      ]),
+    ).toEqual([
+      ["2026-02-25", "2026-03-03"],
+      ["2026-02-18", "2026-02-24"],
+      ["2026-02-25", "2026-03-03"],
+    ]);
+  });
+
+  it("applies the same filters to both totals periods, keeping country options available", async () => {
     await getSearchPerformanceReport({ data });
-    expect(getPerformance).toHaveBeenCalledTimes(4);
-    for (const index of [0, 1, 2]) {
+    expect(getPerformance).toHaveBeenCalledTimes(3);
+    for (const index of [0, 1]) {
       expect(getPerformance.mock.calls[index][0]).toMatchObject({
         projectId: "authorized-project",
         filters,
       });
     }
-    expect(getPerformance.mock.calls[3][0]).toMatchObject({
+    expect(getPerformance.mock.calls[2][0]).toMatchObject({
       dimensions: ["country"],
       filters: filters.slice(0, 3),
     });
+  });
+
+  it("fetches opportunities in one scan with custom position bounds and rejects query-less views", async () => {
+    getPerformance.mockResolvedValue({
+      rows: [
+        {
+          keys: ["page1-kw", "https://example.com/a"],
+          clicks: 3,
+          impressions: 200,
+          ctr: 0.015,
+          position: 4.2,
+        },
+        {
+          keys: ["page2-kw", "https://example.com/b"],
+          clicks: 1,
+          impressions: 500,
+          ctr: 0.002,
+          position: 14,
+        },
+      ],
+    });
+
+    const result = await getSearchPerformanceOpportunities({
+      data: { ...data, minPosition: 4, maxPosition: 10 },
+    });
+    expect(getPerformance).toHaveBeenCalledTimes(1);
+    expect(getPerformance.mock.calls[0][0]).toMatchObject({
+      projectId: "authorized-project",
+      dimensions: ["query", "page"],
+      filters,
+      rowLimit: 25000,
+    });
+    expect(result).toMatchObject({
+      connected: true,
+      hasMore: false,
+      rows: [{ query: "page1-kw", position: 4.2 }],
+    });
+
+    expect(() =>
+      getSearchPerformanceOpportunities({
+        data: { ...data, minPosition: 20, maxPosition: 5 },
+      }),
+    ).toThrow(/Minimum position/);
+
+    await expect(
+      getSearchPerformanceOpportunities({
+        data: { ...data, searchScope: "generativeAi" },
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("reads Discover without queries: no striking-distance scan, query filter, or device filter", async () => {
@@ -215,12 +281,11 @@ describe("Search Performance combined filters", () => {
       expression: "BRANDED",
     };
     await getSearchPerformanceReport({ data: branded });
-    // Totals for both periods and striking distance are branded; the split
-    // itself covers both sides.
-    for (const index of [0, 1, 2]) {
+    // Totals for both periods are branded; the split itself covers both sides.
+    for (const index of [0, 1]) {
       expect(sentFilters(index)).toContainEqual(brandFilter);
     }
-    expect(getPerformance.mock.calls[4][0]).toMatchObject({
+    expect(getPerformance.mock.calls[3][0]).toMatchObject({
       dimensions: ["brandedClassification"],
       filters: [filters[0], filters[1], filters[3]],
     });

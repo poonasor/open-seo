@@ -16,7 +16,8 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { exportRows } from "@/client/lib/exportRows";
 import { safeHttpUrl } from "@/shared/safe-url";
-import { GetCreditsButton } from "@/client/features/billing/InsufficientCreditsError";
+import { MAX_ORGANIC_DEPTH } from "@/shared/rank-tracking";
+import { PaidSearchActions } from "@/client/features/billing/PaidSearchActions";
 import type { SerpResultItem } from "@/types/keywords";
 import type { KeywordResearchControllerState } from "@/client/features/keywords/page/types";
 import { Spinner, Favicon } from "@/client/components/optic";
@@ -176,6 +177,7 @@ export function SerpColumn({
         )}
       </div>
 
+      {waiting && !hasItems ? <SerpFooterSkeleton /> : null}
       {hasItems && (totalPages > 1 || canLoadMore) ? (
         <div className="o-serp-foot">
           <span className="o-tnum">
@@ -210,10 +212,10 @@ export function SerpColumn({
                 className="o-btn o-btn-secondary o-sm"
                 disabled={loadingMore}
                 onClick={() => setSerpPage(page + 1)}
-                title="Fetches the top 100 results: a new, larger request that uses more credits."
+                title="Runs a new search that uses more credits."
               >
                 {loadingMore ? <Spinner size="xs" /> : null}
-                Load top 100
+                Load top {MAX_ORGANIC_DEPTH}
               </button>
             ) : (
               <button
@@ -269,18 +271,17 @@ function SerpRow({ item }: { item: SerpResultItem }) {
 }
 
 /** The site's favicon over its first letter, which shows if the icon can't load. */
-function SerpWaiting({ deep }: { deep: boolean }) {
+export function SerpWaiting({ deep }: { deep: boolean }) {
   return (
     <div role="status">
-      <div className="o-serp-wait">
-        <Spinner />
+      <div className="o-sr">
         <p>
           {deep
-            ? "Fetching the top 100 results. This can take up to a minute."
+            ? `Fetching up to ${MAX_ORGANIC_DEPTH} results. This can take up to a minute.`
             : "Fetching live search results. This can take up to a minute."}
         </p>
       </div>
-      {[64, 48, 72, 40, 56, 68, 44, 60].map((width, index) => (
+      {[64, 48, 72, 40, 56, 68, 44, 60, 50, 64].map((width, index) => (
         <div key={index} className="o-serp-ghost" aria-hidden>
           <span className="o-ghost" style={{ width: 12, marginLeft: "auto" }} />
           <span className="o-ghost" style={{ width: 16, height: 16 }} />
@@ -316,19 +317,25 @@ function SerpProblem({
       </h3>
       <p>{error}</p>
       <div className="o-actions">
-        {outOfCredits ? <GetCreditsButton /> : null}
-        {deepFetchFailed || !outOfCredits ? (
-          <button
-            type="button"
-            className="o-btn o-btn-secondary o-sm"
-            onClick={onRetry}
-            disabled={retrying}
-          >
-            {retrying ? <Spinner size="xs" /> : null}
-            {deepFetchFailed ? "Show top results" : "Try again"}
-          </button>
-        ) : null}
+        <PaidSearchActions
+          outOfCredits={outOfCredits}
+          onRetry={onRetry}
+          retrying={retrying}
+          label={deepFetchFailed ? "Show top results" : undefined}
+        />
       </div>
+    </div>
+  );
+}
+
+export function SerpFooterSkeleton() {
+  return (
+    <div className="o-serp-foot" aria-hidden>
+      <span className="o-ghost" style={{ width: 64 }} />
+      <span
+        className="o-ghost"
+        style={{ width: 104, height: "var(--o-h-sm)" }}
+      />
     </div>
   );
 }

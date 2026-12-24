@@ -1,3 +1,4 @@
+import { parseReportGrids } from "@/server/features/reports/reportGridData";
 import { ReportRepository } from "@/server/features/reports/repositories/ReportRepository";
 import { sharesEnabled } from "@/server/features/reports/shareAccess";
 import { AppError } from "@/server/lib/errors";
@@ -16,7 +17,7 @@ import {
 } from "@/types/schemas/reports";
 
 // Reports: the HTML documents agents write for a project. Every caller (server
-// function, MCP tool, Sam) comes through here, so the caps and the refusal copy
+// function or MCP tool) comes through here, so the caps and the refusal copy
 // exist once. Authorization is NOT done here — the caller has already
 // authorized `projectId` (ensureUserMiddleware for server functions,
 // withMcpProjectAuth for MCP tools) and every query is scoped to it.
@@ -105,6 +106,13 @@ async function saveReport(params: SaveReportParams): Promise<{
     );
   }
 
+  if (parseReportGrids(html)?.html !== html) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Use valid JSON in rank grids. Replace each < in the serialized JSON with \\u003c before saving.",
+    );
+  }
+
   const existing = params.reportId
     ? await ReportRepository.getReport(projectId, params.reportId)
     : null;
@@ -166,6 +174,7 @@ async function saveReport(params: SaveReportParams): Promise<{
     await ReportRepository.updateReportContent({
       reportId: existing.id,
       projectId,
+      expectedShareToken: existing.shareToken,
       title,
       summary,
       html,
