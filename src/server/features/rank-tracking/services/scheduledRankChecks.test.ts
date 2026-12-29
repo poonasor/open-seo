@@ -267,6 +267,46 @@ describe("runScheduledRankChecks", () => {
     );
   });
 
+  it("counts a failed start as a workflow start error, leaves the claimed schedule alone, and starts the next config", async () => {
+    // Claims succeed (beforeEach default), so the failure is a start failure,
+    // not a claim exception like the test above. The failed config is not a
+    // start, so the legal-max config behind it is still the tick's first
+    // start and is admitted under the oversized exemption; had the failure
+    // been charged to the batch budget, it would be deferred.
+    mocks.getDueConfigsWithOrganization.mockResolvedValue([
+      dueConfig({ id: "config_fail" }),
+      dueConfig({ id: "config_big", nextCheckAt: "2026-01-02T00:00:00.000Z" }),
+    ]);
+    mocks.getKeywordCountsForConfigs.mockResolvedValue(
+      new Map([
+        ["config_fail", 5],
+        ["config_big", MAX_KEYWORDS_PER_CONFIG],
+      ]),
+    );
+    mocks.beginRankCheckRun.mockRejectedValueOnce(new Error("workflows down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await runScheduledRankChecks(testEnv);
+
+    // One claim and one start attempt per config: a restoration would be a
+    // third claim, a retry a repeated attempt.
+    expect(
+      mocks.claimDueConfig.mock.calls.map(([claim]) => claim.configId),
+    ).toEqual(["config_fail", "config_big"]);
+    expect(
+      mocks.beginRankCheckRun.mock.calls.map(([input]) => input.config.id),
+    ).toEqual(["config_fail", "config_big"]);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workflowStartErrors: 1,
+        configErrors: 0,
+        started: 1,
+        unitsStarted: MAX_KEYWORDS_PER_CONFIG * 2,
+        stoppedByBudget: false,
+      }),
+    );
+  });
+
   it("defers a config whose units would overflow the remaining budget", async () => {
     // First config fits (10 units); the second (legal-max, over the whole
     // budget) would overflow, so it is deferred rather than admitted just
