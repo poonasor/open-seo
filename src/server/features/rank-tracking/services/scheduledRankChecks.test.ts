@@ -267,55 +267,12 @@ describe("runScheduledRankChecks", () => {
     );
   });
 
-  it("counts a start failure after a successful claim as a workflow start error, keeps the schedule advanced, and starts the next config", async () => {
-    mocks.getDueConfigsWithOrganization.mockResolvedValue([
-      dueConfig({ id: "config_fail" }),
-      dueConfig({ id: "config_next", nextCheckAt: "2026-01-02T00:00:00.000Z" }),
-    ]);
-    mocks.getKeywordCountsForConfigs.mockResolvedValue(
-      new Map([
-        ["config_fail", 5],
-        ["config_next", 5],
-      ]),
-    );
-    mocks.claimDueConfig.mockResolvedValue(true);
-    mocks.beginRankCheckRun.mockRejectedValueOnce(new Error("workflows down"));
-    // A tick with errors logs its summary at error level.
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    await runScheduledRankChecks(testEnv);
-
-    // One claim per config: no restoration claim for the failed start.
-    expect(mocks.claimDueConfig).toHaveBeenCalledTimes(2);
-    expect(
-      mocks.claimDueConfig.mock.calls.map(([claim]) => claim.configId),
-    ).toEqual(["config_fail", "config_next"]);
-    for (const [claim] of mocks.claimDueConfig.mock.calls) {
-      expect(claim.lastSkipReason).toBeNull();
-      expect(new Date(claim.nextCheckAt).getTime()).toBeGreaterThan(
-        new Date(claim.observedNextCheckAt).getTime(),
-      );
-    }
-    // Each config is attempted exactly once, in order; no retry of the failure.
-    expect(
-      mocks.beginRankCheckRun.mock.calls.map(([input]) => input.config.id),
-    ).toEqual(["config_fail", "config_next"]);
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: "rank_tracking_scheduler_summary",
-        workflowStartErrors: 1,
-        configErrors: 0,
-        planCheckErrors: 0,
-        alreadyRunning: 0,
-        started: 1,
-        unitsStarted: 10,
-      }),
-    );
-  });
-
-  it("does not charge the batch budget for a failed start", async () => {
-    // The failed config is not a start, so the oversized config behind it is
-    // still the tick's first start and is admitted under the exemption.
+  it("counts a failed start as a workflow start error, leaves the claimed schedule alone, and starts the next config", async () => {
+    // Claims succeed (beforeEach default), so the failure is a start failure,
+    // not a claim exception like the test above. The failed config is not a
+    // start, so the legal-max config behind it is still the tick's first
+    // start and is admitted under the oversized exemption; had the failure
+    // been charged to the batch budget, it would be deferred.
     mocks.getDueConfigsWithOrganization.mockResolvedValue([
       dueConfig({ id: "config_fail" }),
       dueConfig({ id: "config_big", nextCheckAt: "2026-01-02T00:00:00.000Z" }),
@@ -331,10 +288,14 @@ describe("runScheduledRankChecks", () => {
 
     await runScheduledRankChecks(testEnv);
 
-    expect(mocks.beginRankCheckRun).toHaveBeenCalledTimes(2);
-    expect(mocks.beginRankCheckRun.mock.calls[1][0].config.id).toBe(
-      "config_big",
-    );
+    // One claim and one start attempt per config: a restoration would be a
+    // third claim, a retry a repeated attempt.
+    expect(
+      mocks.claimDueConfig.mock.calls.map(([claim]) => claim.configId),
+    ).toEqual(["config_fail", "config_big"]);
+    expect(
+      mocks.beginRankCheckRun.mock.calls.map(([input]) => input.config.id),
+    ).toEqual(["config_fail", "config_big"]);
     expect(errorSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         workflowStartErrors: 1,
