@@ -159,8 +159,22 @@ export function startOfDayMs(date: string, timeZone: string): number {
       ) - instant
     );
   };
-  // A second pass corrects the guess when a DST change falls in between.
+  // Every offset in effect within a day of the wall clock, plus the one at the
+  // first guess. Each gives a candidate instant; it reads 00:00 on `date` only
+  // if that offset actually applies there. Where clocks turn back over
+  // midnight, two candidates match and the earlier one is the day's start.
   const guess = wallClock - offsetAt(wallClock);
+  const offsets = new Set([
+    offsetAt(wallClock - DAY_MILLISECONDS),
+    offsetAt(wallClock),
+    offsetAt(wallClock + DAY_MILLISECONDS),
+    offsetAt(guess),
+  ]);
+  const matches = [...offsets]
+    .map((offset) => wallClock - offset)
+    .filter((instant) => offsetAt(instant) === wallClock - instant);
+  if (matches.length > 0) return Math.min(...matches);
+  // A second pass corrects the guess when a DST change falls in between.
   const corrected = wallClock - offsetAt(guess);
   // Where clocks spring forward at midnight, 00:00 doesn't exist and the day
   // starts at the first instant after the gap, which is the guess.
