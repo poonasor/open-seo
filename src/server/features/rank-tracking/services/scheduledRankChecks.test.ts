@@ -267,6 +267,85 @@ describe("runScheduledRankChecks", () => {
     );
   });
 
+  it("counts a start failure after a successful claim as a workflow start error, keeps the schedule advanced, and starts the next config", async () => {
+    mocks.getDueConfigsWithOrganization.mockResolvedValue([
+      dueConfig({ id: "config_fail" }),
+      dueConfig({ id: "config_next", nextCheckAt: "2026-01-02T00:00:00.000Z" }),
+    ]);
+    mocks.getKeywordCountsForConfigs.mockResolvedValue(
+      new Map([
+        ["config_fail", 5],
+        ["config_next", 5],
+      ]),
+    );
+    mocks.claimDueConfig.mockResolvedValue(true);
+    mocks.beginRankCheckRun.mockRejectedValueOnce(new Error("workflows down"));
+    // A tick with errors logs its summary at error level.
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await runScheduledRankChecks(testEnv);
+
+    // One claim per config: no restoration claim for the failed start.
+    expect(mocks.claimDueConfig).toHaveBeenCalledTimes(2);
+    expect(
+      mocks.claimDueConfig.mock.calls.map(([claim]) => claim.configId),
+    ).toEqual(["config_fail", "config_next"]);
+    for (const [claim] of mocks.claimDueConfig.mock.calls) {
+      expect(claim.lastSkipReason).toBeNull();
+      expect(new Date(claim.nextCheckAt).getTime()).toBeGreaterThan(
+        new Date(claim.observedNextCheckAt).getTime(),
+      );
+    }
+    // Each config is attempted exactly once, in order; no retry of the failure.
+    expect(
+      mocks.beginRankCheckRun.mock.calls.map(([input]) => input.config.id),
+    ).toEqual(["config_fail", "config_next"]);
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "rank_tracking_scheduler_summary",
+        workflowStartErrors: 1,
+        configErrors: 0,
+        planCheckErrors: 0,
+        alreadyRunning: 0,
+        started: 1,
+        unitsStarted: 10,
+      }),
+    );
+  });
+
+  it("does not charge the batch budget for a failed start", async () => {
+    // The failed config is not a start, so the oversized config behind it is
+    // still the tick's first start and is admitted under the exemption.
+    mocks.getDueConfigsWithOrganization.mockResolvedValue([
+      dueConfig({ id: "config_fail" }),
+      dueConfig({ id: "config_big", nextCheckAt: "2026-01-02T00:00:00.000Z" }),
+    ]);
+    mocks.getKeywordCountsForConfigs.mockResolvedValue(
+      new Map([
+        ["config_fail", 5],
+        ["config_big", MAX_KEYWORDS_PER_CONFIG],
+      ]),
+    );
+    mocks.beginRankCheckRun.mockRejectedValueOnce(new Error("workflows down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await runScheduledRankChecks(testEnv);
+
+    expect(mocks.beginRankCheckRun).toHaveBeenCalledTimes(2);
+    expect(mocks.beginRankCheckRun.mock.calls[1][0].config.id).toBe(
+      "config_big",
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workflowStartErrors: 1,
+        configErrors: 0,
+        started: 1,
+        unitsStarted: MAX_KEYWORDS_PER_CONFIG * 2,
+        stoppedByBudget: false,
+      }),
+    );
+  });
+
   it("defers a config whose units would overflow the remaining budget", async () => {
     // First config fits (10 units); the second (legal-max, over the whole
     // budget) would overflow, so it is deferred rather than admitted just
