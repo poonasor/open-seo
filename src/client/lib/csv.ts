@@ -29,7 +29,31 @@ export function normalizeExportValue(value: CsvValue): ExportValue {
 
 function roundExportNumber(value: number): number {
   if (!Number.isFinite(value)) return value;
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  // Integral values (including very large ones) need no rounding.
+  if (Number.isInteger(value)) return value;
+
+  // Round using the shortest decimal representation so that values such as
+  // 10.075 are treated as the ties they appear to be. Ties go toward +Infinity.
+  const negative = value < 0;
+  const text = String(Math.abs(value));
+  // Exponent notation for non-integers only occurs for tiny magnitudes.
+  if (text.includes("e")) return 0;
+
+  const [intPart, fracPart = ""] = text.split(".");
+  const frac = fracPart.padEnd(3, "0");
+  let scaled = BigInt(intPart + frac.slice(0, 2));
+  const third = Number(frac[2]);
+  const restNonZero = /[1-9]/.test(frac.slice(3));
+  const roundUp = negative
+    ? third > 5 || (third === 5 && restNonZero)
+    : third >= 5;
+  if (roundUp) scaled += 1n;
+
+  const digits = scaled.toString().padStart(3, "0");
+  const result = Number(
+    `${negative ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`,
+  );
+  return result === 0 ? 0 : result;
 }
 
 // Prevent CSV/TSV injection (formula injection) by prefixing dangerous

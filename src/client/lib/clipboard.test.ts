@@ -52,6 +52,13 @@ describe("copyTableToClipboard", () => {
     );
   });
 
+  it("rounds decimal metrics identically in plain TSV and HTML cells", async () => {
+    const { written } = mockClipboard();
+    await copyTableToClipboard(["Metric", "Other"], [[10.075, 1.005]]);
+    expect(written[0].plain).toBe("Metric\tOther\n10.08\t1.01");
+    expect(written[0].html).toContain("<td>10.08</td><td>1.01</td>");
+  });
+
   it("emits URL cells as HTML links for spreadsheet paste", async () => {
     const { written } = mockClipboard();
     await copyTableToClipboard(["URL"], [["https://example.com/tools"]]);
